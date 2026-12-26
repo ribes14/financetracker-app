@@ -143,7 +143,7 @@ def _inside(entries, aside) -> List[dict]:
         side = "to" if e.get("_dir") == "out" else "from"
         other = e["kind"] == "transfer" and not e["_internal_only"] and e[side + "_conf"] != "certain" and aside(e)
         if other and other != e["_legs"][0].source:
-            e.update({side: other, side + "_conf": "certain"})
+            e.update({side: other, side + "_conf": "certain", "_inside": True})
     return entries
 
 

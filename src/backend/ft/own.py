@@ -158,6 +158,12 @@ def questions(entries, existing, rules, window, banks, said) -> list:
     return out
 
 
+def owner(joined) -> list:
+    """The names of the user, if the same one moved money between their banks more than once (plan["joined"])."""
+    names = next((q["names"] for q in joined if q["names"] and len(q["pairs"]) > 1), [])
+    return names[:1] if len({norm(n) for n in names}) == 1 else names
+
+
 def who(entries, rules, said) -> list:
     """The people of the transfers, the most frequent first: without your name, one of them may be you."""
     if rules.get("own_names") or said.get("nobody"):

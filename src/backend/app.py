@@ -26,7 +26,7 @@ from ft.planner import balance_check, build_plan
 from ft.rules_file import MAX_DAYS
 from ft.categories import Memory, original_description, with_note
 from ft import forms, groups
-from ft.own import ELSEWHERE
+from ft.own import ELSEWHERE, owner
 from ft.cleanup import candidates, is_shop
 from ft import example
 from ft.export import pack
@@ -783,6 +783,7 @@ def make_plan(refresh=True):
         openings = balance_check(plan, existing, store.starts())
         if openings:
             plan['openings'] = openings
+    plan.pop('least', None)                     # it is already in the openings that need it
     known = coverage(existing)
     plan['gaps'] = []
     placed = [f for f in plan['files'] if f['from'] and f['file'] not in plan.get('unassigned', [])]
@@ -996,7 +997,7 @@ def _read_balances(plan, said):
     """{account: (its balance at the end of the statement or None, first day, last day)}, of the accounts that the review asked about and the answer says."""
     if not isinstance(said, dict):
         return {}
-    return {o['account']: (None if said[o['account']] in (None, '') else forms.amount(said[o['account']], f"balance of {o['account']}", zero=True, negative=True), o['from'], o['date'])
+    return {o['account']: (None if said[o['account']] in (None, '') and o.get('least') is None else o['least'] if said[o['account']] in (None, '') else forms.amount(said[o['account']], f"balance of {o['account']}", zero=True, negative=True), o['from'], o['date'])
             for o in plan.get('openings', []) if o['account'] in said}
 
 
@@ -1110,9 +1111,9 @@ def import_commit():
         people, hints = _to_remember(plan, overrides)
         if not dry and store.can_manage and not store.rules_for_screens()['you']['names']:
             # a name that moved money between your banks more than once is yours
-            mine = next((q['names'] for q in plan.get('joined', []) if q['names'] and len(q['pairs']) > 1), None)
+            mine = owner(plan.get('joined', []))
             if mine:
-                store.save_you(mine[:1] if len({norm(n) for n in mine}) == 1 else mine)
+                store.save_you(mine)
         try:
             balances = _read_balances(plan, body.get('balances'))
         except forms.FormError as ex:

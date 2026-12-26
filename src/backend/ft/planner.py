@@ -9,9 +9,11 @@ from .accounts import SET_ASIDE, Account, Accounts, File, apart, by_name_of_bank
 from .categories import enrich, original_description, shop_types
 from .classify import build_entries
 from .layouts import Formats, look
-from .own import ELSEWHERE, complete, questions, who
+from .models import Leg
+from .own import ELSEWHERE, complete, owner, questions, who
 from .lines import links, read_lines, separate_trades
 from .readers import READERS, find_reader, is_newest_first
+from .readers.base import because, entry
 from .table import NotReadable, refuse_other_files
 from .trades import attach_gains, loss_category, merge_trades
 from .typed import Typed, describe
@@ -220,9 +222,8 @@ def _effect(e: dict) -> Dict[str, float]:
     return out
 
 
-def reconcile(legs, entries, existing, rules, repairs=(), invested=None, readers=READERS) -> List[dict]:
-    """Compare the bank's own closing balance with what the dashboard would show after the import.
-    `invested`: {investment account: (cost of what you still own, date)}."""
+def _last_rows(legs, readers) -> dict:
+    """{account: the last row of its statements that says a balance}"""
     latest = {}
     for l in legs:
         if l.balance_after is None:
@@ -231,6 +232,13 @@ def reconcile(legs, entries, existing, rules, repairs=(), invested=None, readers
         # rows of the same moment: the last one of the file, or the first one if the bank lists the newest first
         if cur is None or l.date > cur.date or (l.date == cur.date and (l.row < cur.row if is_newest_first(l, readers[l.bank]) else l.row > cur.row)):
             latest[l.source] = l
+    return latest
+
+
+def reconcile(legs, entries, existing, rules, repairs=(), invested=None, readers=READERS) -> List[dict]:
+    """Compare the bank's own closing balance with what the dashboard would show after the import.
+    `invested`: {investment account: (cost of what you still own, date)}."""
+    latest = _last_rows(legs, readers)
     delta = defaultdict(float)
     for e in entries:
         if e["status"] == "new":
@@ -300,6 +308,8 @@ def balance_check(plan, existing, starts) -> List[dict]:
         if start is None or (start and not start["known"]):
             r = said.get(name)
             out.append({"account": name, "from": min(days + ([start["from"]] if start else [])), "date": r["bank_date"] if r else max(days), "balance": r["bank_balance"] if r else None})
+            if not r and name in plan.get("least", {}):         # it cannot have been below zero: there was at least this
+                out[-1]["least"] = plan["least"][name]
             if r:
                 r["first"] = True
     return out
@@ -406,6 +416,70 @@ def _aside(accounts: Accounts, readers, existing):
     return find
 
 
+def _against_statements(entries, legs, existing, accounts: Accounts) -> None:
+    """What was taken for money between two accounts of the same bank, when the statement of the other one covers that day and does not have it: it is not
+    with that account. Its balance would stop being the one of the bank."""
+    days, stored = defaultdict(list), defaultdict(list)
+    for leg in legs:
+        days[leg.source].append(leg.date[:10])
+    for section in ("incomes", "expenses"):
+        for r in existing.get(section, []):
+            if (accounts.get(r["account"]) or Account("", type="savings")).type not in SET_ASIDE:
+                stored[r["account"]].append(r["date"][:10])
+    spans = [{name: (min(d), max(d)) for name, d in found.items()} for found in (days, stored)]
+    for e in entries:
+        if e["status"] != "new" or e["kind"] != "transfer" or not e.get("_inside") or len(e["_legs"]) != 1 or e["conf"] == "matched":
+            continue
+        side = "to" if e["_dir"] == "out" else "from"
+        if any(s[e[side]][0] < e["date"][:10] < s[e[side]][1] for s in spans if e[side] in s):
+            if e.get("_else"):
+                e.update({k: e["_else"][k] for k in ("kind", "account", "person", "ask", "from", "to", "from_conf", "to_conf")}, why=["The main account does not have this row: it is with somebody else."])
+            else:
+                e.update({side: None, side + "_conf": None, "why": [f"The statement of {e[side]} does not have it."]})
+
+
+USUAL_INTEREST = 0.05               # of everything that was put in. More than that is money from before the first statement
+
+
+def _never_below_zero(entries, legs, existing, accounts: Accounts, readers) -> Tuple[list, dict]:
+    """Savings and funds without a statement give back more than what was put in them: the rest is their interest, that no file tells. If it is too much for that,
+    there was money before the first day. Returns the entries of the interest and {account: the least that it can have at the end}."""
+    said, sources = _last_rows(legs, readers), {leg.source for leg in legs}
+    start = {a["account"]: a.get("initialAmount") or 0.0 for a in existing.get("accounts", [])}
+    moves = defaultdict(list)
+    for section, sign, side in (("incomes", 1, "account"), ("expenses", -1, "account"), ("transfers", 1, "to"), ("transfers", -1, "from")):
+        for r in existing.get(section, []):
+            moves[r.get(side)].append((r["date"][:10], sign * r["amount"], None))
+    touched = set()
+    for e in entries:
+        if e["status"] == "new":
+            for name, value in _effect(e).items():
+                moves[name].append((e["date"][:10], value, e))
+                touched.add(name)
+    interest, least = [], {}
+    for name in sorted(n for n in touched if n):
+        account, last = accounts.get(name), said.get(name)
+        if not account or account.type == "investment" or not (account.type in SET_ASIDE and readers.get(account.bank) and readers[account.bank].pot or name in sources and not last):
+            continue
+        day, now = (last.date[:10], last.balance_after) if last else ("", start.get(name, 0.0))
+        put, more = max(now, 0.0), 0.0
+        for date, value, e in sorted((m for m in moves[name] if m[0] > day), key=lambda m: (m[0], -m[1])):
+            now, put = round(now + value, 2), put + max(value, 0.0)
+            if now >= 0:
+                continue
+            if e and account.type in SET_ASIDE and -now <= put * USUAL_INTEREST:
+                row = e["_legs"][0]
+                label = name.rpartition(" - ")[2]
+                leg = Leg(source=name, bank=row.bank, date=row.date, amount=-now, description=f"Interest - {label}", row=row.row, file=row.file, extra={"part": "result"})
+                interest.append(because(entry("income", leg, account=name), "More money came back than what was put in, and no statement tells the interest."))
+            else:
+                more -= now
+            now = 0.0
+        if more:
+            least[name] = now
+    return interest, least
+
+
 def _leave_open(entries) -> None:
     """A transfer of yours whose other bank is not here: it waits for it, and nobody has to say anything now (own.ELSEWHERE)."""
     for e in entries:
@@ -425,6 +499,8 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
     joined = [] if rules.get("own_names") else plan.get("own", [])
     if not joined:
         return plan
+    mine = owner(joined)                            # and with your name, everything else that you sent to yourself is yours too
+    rules = dict(rules, own_names=mine) if mine else rules
     plan = make(dict(said, own=[*said.get("own", ()), *(i for q in joined for p in q["pairs"] for i in p["ids"])]))
     names = {norm(n) for q in joined for n in q["names"]}
     plan["joined"] = joined
@@ -514,6 +590,8 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
         replaced = replaced + halves
         left = {s: [r for r in rows if r.get("id") not in {h["transfer_id"] for h in halves}] if s in ("incomes", "expenses", "transfers") else rows
                 for s, rows in left.items()}
+        if managed:
+            _against_statements(entries, legs, existing, accounts)
         asked = {"own": questions(entries, left, rules, window, banks, said), "who": who(entries, rules, said)}
     for e in entries:
         if e["status"] == "new" and (e.get("trade") or {}).get("role") == "sale" and e["trade"]["cost"] is None:
@@ -521,6 +599,12 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
             e["notes"].append("purchases are missing, so the profit is unknown - add a "
                               f"{readers[e['_legs'][0].bank].name} export that "
                               "covers them, or type what these shares cost you")
+    least = {}
+    if managed and seen_lines:
+        gone = {r["transfer_id"] for r in replaced}
+        interest, least = _never_below_zero(entries, legs, {s: [r for r in rows if r.get("id") not in gone] if s in ("incomes", "expenses", "transfers") else rows
+                                                            for s, rows in existing.items()}, accounts, readers)
+        entries, where = entries + interest, where + links(interest, legs)
     # one that waits for its other bank has the row it comes from: another row of the same bank is another movement
     old = dict(existing, transfers=[t for t in existing.get("transfers", []) if t.get("id") not in tied]) if seen_lines else existing
     repairs = replaced + find_repairs([e for e in entries if not e.get("_sure")], old)
@@ -567,6 +651,8 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
         e.pop("_against", None)
         e.pop("_auto", None)
         e.pop("_pot", None)
+        e.pop("_else", None)
+        e.pop("_inside", None)
         if not managed:
             e.pop("why", None)
     entries.sort(key=lambda x: x["date"], reverse=True)
@@ -581,6 +667,7 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
         "shop_types": types,
         **({"statement": statement} if statement else {}),
         **({"unassigned": unassigned, "needed": needed} if managed else {}),
+        **({"least": least} if least else {}),
         **({"unknown": untaught} if formats is not None else {}),
         **({"foreign": dict(foreign)} if foreign else {}),
         **({"pots": [{"account": name, "from": min(days), "to": max(days)} for name, days in pots.items()]} if pots else {}),

@@ -71,9 +71,15 @@ class File:
         return (days[0], days[-1]) if days else (None, None)
 
 
+# The money market fund of Revolut, with every name that it has had. There is one for each person
+_FUND = re.compile(r"\b(?:[fm]mf|savings vault|money market|flexible (?:cash|account)|cash funds?|(?:fondos?|cuentas?) (?:monetarios?|flexibles?))\b|^(?:.* - )?liquidez$", re.I)
+
+
 def label_key(name):
-    """'EUR Savings account' and 'Savings' are the same thing."""
-    return norm(re.sub(r"\b(?:accounts?|cuentas?|eur|my|mi)\b", " ", name, flags=re.I)) or norm(name)
+    """'EUR Savings account' and 'Savings' are the same thing, and so is a fund that the bank calls in another way now."""
+    if _FUND.search(name):
+        return "fund"
+    return norm(re.sub(r"\b(?:accounts?|cuentas?|remuneradas?|eur|my|mi)\b", " ", name, flags=re.I)) or norm(name)
 
 
 def apart(files: List["File"]) -> List["File"]:
@@ -104,6 +110,7 @@ class Accounts:
         self.known = list(known)
         self.new: List[Account] = []
         self.same: Dict[tuple, str] = {}            # {(bank, name that it gives to savings): account}
+        self.latest: Dict[tuple, str] = {}          # {(bank, label_key): the last name that the bank gave it}
 
     def get(self, name) -> Optional[Account]:
         return next((a for a in self.known + self.new if a.name == name), None)
@@ -144,6 +151,7 @@ class Accounts:
         alone = [a for a in mine if not a.archived]
         if not found and len(alone) == 1 and " - " not in alone[0].name:        # one that the user made, with a name of theirs
             found = alone
+        label = self.latest.get(key, label)
         name = found[0].name if found else self.create(f"{owner} - {label[:1].upper()}{label[1:40]}", type="savings", bank=reader.key).name
         self.same[key] = name
         return name
@@ -228,6 +236,10 @@ def place(files: List[File], accounts: Accounts, own_ibans: dict, existing: dict
     numbers = defaultdict(set)
     for iban, name in ibans.items():
         numbers[name].add(iban)
+    for leg, f in sorted(((leg, f) for f in files if f.reader.pot for leg in f.legs), key=lambda x: x[0].date):
+        label = f.reader.pot(leg)
+        if label:
+            accounts.latest[(f.reader.key, label_key(label))] = label
     parts, files = [f for f in files if f.of], [f for f in files if not f.of]
     for f in files:
         _place(f, accounts, ibans, numbers, existing, known_rows, (chosen or {}).get(f.name))
@@ -253,25 +265,47 @@ def place(files: List[File], accounts: Accounts, own_ibans: dict, existing: dict
 
 def _place_part(f: File, mains: List[File], accounts: Accounts, existing, known_rows):
     owner = next((g.account for g in mains if g.name == f.of and g.account), None) or accounts.main_of(f.reader) or f.reader.name
-    names = Counter()                               # what the main account calls it: 'To EUR Holidays' that day, and the same money here
+    names, times = Counter(), Counter()             # what the main account calls it: 'To EUR Holidays' that day, and the same money here
     day = lambda leg: datetime.strptime(leg.date[:10], "%Y-%m-%d")
     here = defaultdict(list)
     for leg in f.legs:
-        here[round(leg.amount, 2)].append(day(leg))
+        here[round(leg.amount, 2)].append((day(leg), leg.description))
+    first, last = f.dates
     for g in mains:
         for leg in g.legs:
             label = f.reader.pot(leg)
-            if label and any(abs((day(leg) - d).days) <= 1 for d in here[round(-leg.amount, 2)]):
+            if not label or not first <= leg.date[:10] <= last:
+                continue
+            times[label] += 1
+            there = here[round(-leg.amount, 2)]
+            near = [x for x in there if abs((day(leg) - x[0]).days) <= 1]
+            if near:                                # each row once, better the one with the same text
+                there.remove(next((x for x in near if x[1] == leg.description), near[0]))
                 names[label] += 1
+    names = Counter({label: n for label, n in names.items() if 2 * n > times[label]})      # a few equal amounts are a coincidence
     mine = [a for a in accounts.known if a.reads(f.reader) and a.type in SET_ASIDE and not a.archived]
     rows = known_rows(_known_keys(f), *f.dates) if known_rows and mine else {}
     ends = [(d, value) for d, value in _ends(f) if value]
     known = _alone({a.name: rows.get(a.name, (0, 0))[0] for a in mine}) or _alone({a.name: any(_balance_on(existing, a.name, d) == v for d, v in ends) for a in mine})
+    known = known or _told_before(f, mine, existing)
     kinds = {label_key(n) for n in names}
     f.account = known or accounts.aside(f.reader, owner, names.most_common(1)[0][0] if len(kinds) == 1 else f.statement.product)
     f.how = "lines" if known else "new" if any(a.name == f.account for a in accounts.new) else "only"
     for n in [*names, f.statement.product]:         # and those names are this account from now on
         accounts.same.setdefault((f.reader.key, label_key(n)), f.account)
+
+
+def _told_before(f: File, mine: List[Account], existing) -> Optional[str]:
+    """The main account came first: the savings that it already moved this same money with."""
+    rows, times = Counter((leg.date[:10], round(leg.amount, 2), leg.description) for leg in f.legs), {}
+    for a in mine:
+        told = Counter()
+        for t in existing.get("transfers", []):
+            if a.name in (t.get("from"), t.get("to")):
+                told[(t["date"][:10], round(t["amount"] if t.get("to") == a.name else -t["amount"], 2), original_description(t.get("transaction")))] += 1
+        times[a.name] = sum((rows & told).values())
+    best = max(times, key=times.get, default=None)
+    return best if best and times[best] and list(times.values()).count(times[best]) == 1 else None
 
 
 def _place(f: File, accounts: Accounts, ibans, numbers, existing, known_rows, chosen):

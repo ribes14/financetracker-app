@@ -24,9 +24,12 @@ _MOVED_ASIDE = _TRANSFER_TYPES | _TOPUP_TYPES | {"withdrawal", "retirada", "savi
 # 'To EUR Savings', 'To pocket EUR Holidays from EUR', 'A EUR Vacaciones': the currency before the name is only written for what is yours
 _POT_RE = re.compile(r"^(?:to|from|a|al|de|del|desde|para)\s+(?:(?:pocket|hucha|bolsillo)\s+)?(?:EUR|€)\s+(.+?)(?:\s+(?:from|to|desde|a|de)\s+EUR)?$", re.I)
 _POT_WORDS = re.compile(r"^(?:(?:to|from|a|al|a la|de|del|de la|desde|para)\s+)?((?:(?:my|mi|your|tu)\s+)?(?:instant access savings|savings?|ahorros?|cuentas? remuneradas?|cuentas? de ahorros?|flexible cash funds?|money market funds?|"
-                        r"fondos? monetarios?|fondos? flexibles?|pockets?|huchas?|bolsillos?|vaults?|investment account|cuenta de inversi[oó]n|robo-?advisor)\b.*)$", re.I)
+                        r"fondos? monetarios?|fondos? flexibles?|cuentas? flexibles?|flexible accounts?|liquidez|pockets?|huchas?|bolsillos?|vaults?|investment account|cuenta de inversi[oó]n|robo-?advisor)\b.*)$", re.I)
 
 
+# Revolut moves the accounts of everybody from one of its companies to another: for you nothing changes
+_MIGRATION = re.compile(r"^balance migration to another|^savings ?account migration|^closing transaction$", re.I)
+_PERSON_ASIDE = re.compile(r"^(?:transferencia\s+(?:a|de)|transfer\s+(?:to|from))\s+(.+)$", re.I)      # somebody else, in a pocket that you share
 _POT_SAYS = re.compile(r"\b(?:withdrawal|deposit|retirada|top-?up)\b", re.I)
 
 
@@ -111,7 +114,23 @@ def parse(text: str, filename: str = "") -> Statement:
             for n, row, text_row in rows:
                 if done(row) and norm(get(row, "product")) == key:
                     read(out.parts[-1], n, row, text_row, product)
+    _forget_migrations(out, filename)
     return out
+
+
+def _forget_migrations(out: Statement, filename) -> None:
+    """The bank takes the money out of an account and puts it in the one that replaces it. If the new one is in the file, it is a transfer; if it is not,
+    the account goes on, and the main one keeps talking about it."""
+    moved = lambda st: [leg for leg in st.legs if _MIGRATION.match(leg.description.strip())]
+    total = lambda legs: round(sum(leg.amount for leg in legs), 2)
+    everything = [out, *out.parts]
+    replaced = total([leg for st in everything for leg in moved(st)]) == 0
+    for st in everything:
+        gone = moved(st)
+        if gone and not (replaced and total(gone)):
+            st.legs = [leg for leg in st.legs if leg not in gone]
+            for leg in gone:
+                out.skip(filename, leg.row, "the bank moved the account to another of its companies: the money is still yours", leg.description)
 
 
 def pot(leg: Leg) -> Optional[str]:
@@ -143,7 +162,11 @@ def classify(leg: Leg, rules) -> List[dict]:
         acc = next(p["account"] for p in r["pockets"] if re.search(p["match"], low))
         out.append(because(own_transfer(leg, acc, "certain"), f"Your rule for Revolut: the text says that it goes with {acc}."))
     elif transferish and aside:                             # savings only receive money from you, and give it back to you
-        out.append(because(own_transfer(leg, learned_hint(leg, rules)), "Savings only move money with you."))
+        e = because(own_transfer(leg, learned_hint(leg, rules)), "Savings only move money with you.")
+        other = _PERSON_ASIDE.match(desc.strip())
+        if other and not is_own(other.group(1), rules):     # unless the main account does not know about it (planner._against_statements)
+            e["_else"] = entry("expense" if leg.amount < 0 else "income", leg, account=leg.source, person=person_label(other.group(1).strip(), rules), ask=leg.amount > 0)
+        out.append(e)
     elif transferish:
         pm = _PERSON_RE.match(desc.strip())
         who = pm.group(1).strip() if pm else ""
@@ -175,6 +198,8 @@ def _auto(leg: Leg, was: dict, name: Optional[str], rules) -> dict:
     if name:
         e = because(own_transfer(leg, None), "The text says that it is between two accounts of yours in this bank.")
         e["_pot"] = name
+    elif norm(leg.raw_type) in ("exchange", "cambio", "cambiodedivisa") and leg.amount > 0 and was["kind"] == "income" and re.match(r"exchanged to|cambiado a|cambio a", leg.description, re.I):
+        e = because(entry("refund", leg, account=leg.source), "It is money that you had changed to another currency, back to euros.")
     elif norm(leg.raw_type) in _TOPUP_TYPES and leg.amount > 0:
         who = by.group(1).strip() if by else ""
         if who and is_own(who, rules):
