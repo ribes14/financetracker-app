@@ -36,6 +36,18 @@ test('the welcome says where the data is, and the example stays apart', LIMIT, a
   assert.deepEqual((await saved()).filter(p => p.includes('example')), []);
 });
 
+test('a step that opens while the one before is still closing stays open, and the back button closes it', LIMIT, async () => {
+  assert.deepEqual(await page.run(`(async () => {
+    const wait = (ms) => new Promise(ok => setTimeout(ok, ms)), out = [];
+    openNameStep(true); await wait(300);
+    closeForm(); await Promise.resolve(); await Promise.resolve(); openNameStep(true); await wait(700);
+    out.push(Boolean(form.now));
+    history.back(); await wait(700);
+    out.push(Boolean(form.now));
+    return out;
+  })()`), [true, false]);
+});
+
 test('the four steps, and the months appear', LIMIT, async () => {
   await tap('[data-start-next]');
   await page.until('the name', "document.querySelector('#start-name')?.offsetParent", 20);

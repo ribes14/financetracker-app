@@ -338,20 +338,31 @@ el('ledger').addEventListener('click', (ev) => { if (ev.target.id === 'ledger-mo
  */
 const layers = [];
 let steps = 0;                      // how many of ours the history has
+let goingBack = false;              // we asked it to go back, and it has not said that it did: it takes a moment, and more in a slow phone
 if (history.state && history.state.layer) history.replaceState(null, '');       // the page was loaded again with something open
+const catchUp = () => { while (steps < layers.length) { steps += 1; history.pushState({ layer: steps }, ''); } };
+function goBack() {
+  const extra = steps - layers.length;
+  if (extra > 0) { steps = layers.length; goingBack = true; history.go(-extra); }
+}
 function openLayer(close) {
   layers.push(close);
-  if (steps < layers.length) { steps += 1; history.pushState({ layer: steps }, ''); }
+  if (!goingBack) catchUp();
 }
 function closeLayers(left) {
   layers.splice(left).reverse().forEach(close => close());
-  queueMicrotask(() => {            // several can close together: it goes back once
-    const extra = steps - layers.length;
-    if (extra > 0) { steps = layers.length; history.go(-extra); }
-  });
+  queueMicrotask(() => { if (!goingBack) goBack(); });            // several can close together: it goes back once
 }
 window.addEventListener('popstate', (ev) => {
-  const left = Math.min((ev.state && ev.state.layer) || 0, layers.length);
+  const at = (ev.state && ev.state.layer) || 0;
+  if (goingBack) {                  // it was us. What was opened in the meantime stays
+    goingBack = false;
+    steps = at;
+    goBack();
+    if (!goingBack) catchUp();
+    return;
+  }
+  const left = Math.min(at, layers.length);
   steps = left;
   layers.splice(left).reverse().forEach(close => close());
 });
