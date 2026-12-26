@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Personal Finance Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="flow.css">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0a5c4a">
+</head>
+<body>
+  <!-- App Container -->
+  <div class="app-layout">
+    
+    <!-- Top Global Header -->
+    <header class="top-navbar">
+      <div class="navbar-left">
+        <button id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Toggle navigation menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="brand-container">
+          <img class="brand-icon" src="/icons/icon.svg" width="36" height="36" alt="">
+          <div class="brand-text">
+            <span class="brand-title">FinanceTracker</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="navbar-right">
+        <select id="global-account-filter" class="account-pill" aria-label="Account">
+          <option value="ALL">All Accounts</option>
+        </select>
+        <button id="privacy-btn" class="icon-btn" aria-label="Hide amounts" aria-pressed="false" title="Hide amounts">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>
+        </button>
+        <!-- With Notion, how fresh the copy is. With the app's own database, only that the server does not answer -->
+        <div class="sync-indicator" id="header-sync-indicator" hidden>
+          <span class="sync-dot"></span>
+          <span class="sync-text" id="header-sync-text"></span>
+        </div>
+
+      </div>
+    </header>
+    <!-- Only with the example open (start.js). It is always in sight -->
+    <div class="example-bar" id="example-bar" role="status" hidden><span><strong>Example</strong>, invented data</span><button type="button" data-example-end>Delete it</button></div>
+
+    <!-- Main Body Layout: Sidebar + View Content -->
+    <div class="app-body">
+      <!-- Mobile sidebar backdrop -->
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+      
+      <!-- Left Sidebar Navigation -->
+      <aside class="sidebar" id="app-sidebar">
+        <nav class="sidebar-nav">
+          <div class="nav-section-label">MAIN</div>
+          <button class="nav-item active" data-view="current-month">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>Month</span>
+          </button>
+          <button class="nav-item" data-view="year-overview">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="20" x2="12" y2="10"></line>
+              <line x1="18" y1="20" x2="18" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="16"></line>
+            </svg>
+            <span>Year</span>
+          </button>
+
+          <div class="nav-section-label">WEALTH</div>
+          <button class="nav-item" data-view="accounts">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+              <line x1="1" y1="10" x2="23" y2="10"></line>
+            </svg>
+            <span>Accounts</span>
+          </button>
+          <button class="nav-item" data-view="predictions">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <span>Predictions</span>
+          </button>
+
+          <div class="nav-section-label">YOUR DATA</div>
+          <button class="nav-item" data-view="upload">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Import</span>
+          </button>
+          <button class="nav-item" data-view="review">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>Review</span>
+            <span class="nav-badge" id="nav-review-badge" style="display: none;">0</span>
+          </button>
+          <button class="nav-item" data-view="settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button id="theme-toggle-btn" class="nav-item" title="Toggle Light / Dark mode" aria-label="Toggle theme">
+          <svg id="theme-sun-icon" class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="theme-moon-icon" class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        <span>Light / dark</span></button>
+          <div class="footer-account-preview" id="sidebar-networth-summary">
+            <span class="footer-label">Net Worth</span>
+            <span class="footer-val" id="sidebar-networth-val"><span class="skeleton" style="width: 80px; height: 18px; vertical-align: middle;"></span></span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content Container -->
+      <main class="main-content" id="main-content">
+        
+        <!-- MONTH, YEAR and ACCOUNTS: drawn by flow.js -->
+        <div id="current-month-view" class="view-container active">
+          <!-- With nothing here yet: drawn by start.js -->
+          <div id="welcome" hidden></div>
+          <section class="hero" id="month-hero">
+            <div class="hero-head">
+              <button type="button" class="hero-step" id="month-prev" aria-label="Previous month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <h1 id="month-title">&nbsp;</h1>
+              <button type="button" class="hero-step" id="month-next" aria-label="Next month"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+            <div class="hero-main">
+              <p class="hero-label">Spent</p>
+              <p class="hero-amount" id="month-spent">&nbsp;</p>
+              <p class="hero-note" id="month-note" aria-live="polite">&nbsp;</p>
+            </div>
+            <div class="flow-chart" id="month-chart"></div>
+            <div class="hero-stats" id="month-stats"></div>
+            <div class="month-strip" id="month-strip"></div>
+          </section>
+
+          <div class="attention" id="attention-strip"></div>
+          <section class="panel" id="next-steps" hidden></section>
+
+          <div class="flow-grid" id="month-body">
+            <section class="panel">
+              <header class="panel-head"><h2>Where it went</h2>
+                <div class="seg is-small" id="month-by" role="group" aria-label="Show by" hidden></div>
+                <button type="button" class="text-btn" id="btn-edit-budgets">Edit budgets</button></header>
+              <div id="month-categories"></div>
+            </section>
+            <section class="panel" id="movements">
+              <header class="panel-head"><h2>Movements</h2>
+                <span class="head-actions"><button type="button" class="text-btn" data-add-movement data-only="database">Add</button>
+                <button type="button" class="text-btn" id="btn-export-table-csv">Export CSV</button></span></header>
+              <input type="search" id="txn-search-input" class="search" placeholder="Search every month" aria-label="Search movements in every month">
+              <div class="chips" id="txn-types" role="group" aria-label="Show">
+                <button type="button" data-type="ALL">All</button><button type="button" data-type="expense">Spent</button><button type="button" data-type="income">Received</button><button type="button" data-type="transfer">Transfers</button>
+              </div>
+              <div id="ledger" class="ledger"></div>
+            </section>
+          </div>
+        </div>
+
+        <div id="year-overview-view" class="view-container">
+          <section class="hero" id="year-hero">
+            <div class="hero-head">
+              <button type="button" class="hero-step" id="year-prev" aria-label="Previous year"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <h1 id="year-title">&nbsp;</h1>
+              <button type="button" class="hero-step" id="year-next" aria-label="Next year"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+            <div class="hero-main">
+              <p class="hero-label" id="year-label">Kept</p>
+              <p class="hero-amount" id="year-kept">&nbsp;</p>
+              <p class="hero-note" id="year-note">&nbsp;</p>
+            </div>
+            <div class="year-bars" id="year-bars"></div>
+            <p class="hero-foot" id="year-foot"></p>
+          </section>
+          <section class="panel">
+            <header class="panel-head"><h2>How your money flowed</h2><div class="seg is-small" id="year-by" role="group" aria-label="Show by" hidden></div></header>
+            <div class="river-open" id="year-open" hidden></div>
+            <div class="river" id="year-river"></div>
+          </section>
+        </div>
+
+        <div id="accounts-view" class="view-container">
+          <section class="hero" id="accounts-hero">
+            <div class="hero-head"><h1>Net worth</h1></div>
+            <div class="hero-main">
+              <p class="hero-amount" id="networth">&nbsp;</p>
+              <p class="hero-note" id="networth-note" aria-live="polite">&nbsp;</p>
+            </div>
+            <div class="flow-chart" id="networth-chart"></div>
+            <p class="hero-foot">Past months are worked out from your movements. <button type="button" class="hero-link" id="go-forecast">See where it is heading</button></p>
+          </section>
+          <div class="flow-grid">
+            <section class="panel">
+              <header class="panel-head"><h2>Accounts</h2><button type="button" class="text-btn" id="btn-new-account" data-only="database">New account</button></header>
+              <div id="accounts-list"></div>
+            </section>
+            <section class="panel" id="portfolio-card" style="display: none;">
+              <header class="panel-head"><h2>Investments</h2></header>
+              <p class="panel-note" id="portfolio-subtitle"></p>
+              <div id="portfolio-body"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- PREDICTIONS: drawn by forecast.js -->
+        <div id="predictions-view" class="view-container">
+          <div class="only-new panel"><p>When you have your months here, you will see where your money is heading, and what would change if you spent less.</p><button type="button" class="btn btn-secondary" data-start-go="current-month">See how to start</button></div>
+          <section class="hero" id="forecast-hero">
+            <div class="hero-head"><h1>Predictions</h1>
+              <div class="hero-seg" id="forecast-span" role="group" aria-label="How far ahead"><button type="button" data-span="3">3 months</button><button type="button" data-span="6">6</button><button type="button" data-span="12">12</button></div></div>
+            <div class="hero-main">
+              <p class="hero-label" id="forecast-label">&nbsp;</p>
+              <p class="hero-amount" id="forecast-amount">&nbsp;</p>
+              <p class="hero-note" id="forecast-note" aria-live="polite">&nbsp;</p>
+            </div>
+            <div class="flow-chart is-tall" id="forecast-chart"></div>
+            <p class="hero-foot" id="forecast-foot"></p>
+          </section>
+          <div class="flow-grid">
+            <section class="panel">
+              <header class="panel-head"><h2>What if you spent less?</h2><button type="button" class="text-btn" id="forecast-reset" hidden>Start over</button></header>
+              <p class="panel-note" id="forecast-gain" aria-live="polite"></p>
+              <div id="forecast-cuts"></div>
+            </section>
+            <section class="panel">
+              <header class="panel-head"><h2>Based on these months</h2></header>
+              <p class="panel-note">What you kept in each one. Was one unusual? Tap it to leave it out.</p>
+              <div id="forecast-months"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- IMPORT: attach statements, answer the doubts, history -->
+        <div id="upload-view" class="view-container">
+          <section class="hero" id="bank-drop-zone">
+            <div class="hero-head"><h1>Import</h1></div>
+            <p class="hero-title" id="import-title" aria-live="polite">&nbsp;</p>
+            <p class="hero-note" id="import-note"></p>
+            <div class="hero-progress" id="import-progress" hidden><i></i></div>
+            <div class="bank-tracks" id="bank-freshness"></div>
+            <input type="file" id="bank-csv-file" accept=".csv,.tsv,.txt,text/csv,text/plain" multiple hidden>
+            <div class="hero-actions">
+              <button type="button" id="btn-browse-bank-csv" class="hero-btn">Attach statements</button>
+              <button type="button" id="btn-add-by-hand" class="hero-btn is-quiet" data-add-movement data-only="database">Add one by hand</button>
+              <p id="import-hint">CSV files from your banks, all at once. Nothing is saved until you confirm.</p>
+              <button type="button" class="hero-link" id="btn-file-help" data-file-help hidden>How do I get the file from my bank?</button>
+            </div>
+            <div class="upload-status" id="bank-csv-status" role="status"></div>
+            <div class="upload-status" id="bank-sync-status" role="status"></div>
+          </section>
+
+          <div id="import-review" class="import-review" style="display: none;">
+            <div id="import-files" class="import-files"></div>
+            <div id="import-gaps"></div>
+            <div id="import-summary"></div>
+            <section class="panel" id="import-teach-box" style="display: none;">
+              <header class="panel-head"><h2>New to the app</h2><span class="step-count" id="import-teach-count"></span></header>
+              <div id="import-teach" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-accounts-box" style="display: none;">
+              <header class="panel-head"><h2>Whose statement is it?</h2><span class="step-count" id="import-accounts-count"></span></header>
+              <div id="import-accounts" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-own-box" style="display: none;">
+              <header class="panel-head"><h2>Is this your own money?</h2><span class="step-count" id="import-own-count"></span></header>
+              <div id="import-own" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-who-box" style="display: none;">
+              <header class="panel-head"><h2>Is one of these you?</h2><span class="step-count">Optional</span></header>
+              <div id="import-who" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-questions-box">
+              <header class="panel-head"><h2>Your answer is needed</h2><span class="step-count" id="import-questions-count"></span></header>
+              <div id="import-questions" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-same-box">
+              <header class="panel-head"><h2>Do you already have these?</h2><span class="step-count" id="import-same-count"></span></header>
+              <p class="panel-note">The amount and the day are close to a movement of yours. If it is the same, it is not added again.</p>
+              <div id="import-same" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-details-box">
+              <header class="panel-head"><h2>What were these?</h2><span class="step-count"><span id="import-details-count"></span>, optional</span></header>
+              <div id="import-details" class="q-list"></div>
+            </section>
+            <section class="panel" id="import-check-box">
+              <header class="panel-head"><h2>Worth a look</h2><span class="step-count" id="import-check-count"></span></header>
+              <div id="import-tbody-check"></div>
+            </section>
+            <details class="panel" id="import-ready-box">
+              <summary class="panel-head"><h2>Ready to import</h2><span class="step-count" id="import-ready-count"></span></summary>
+              <p class="panel-note" id="import-later" hidden>Many of these have no category yet. You do not have to choose now: import them, and sort them later in Review.</p>
+              <label class="switch-row"><span>Show the <span id="import-dup-count">0</span> you already have</span><input type="checkbox" class="switch" id="import-show-dups"></label>
+              <div id="import-tbody"></div>
+            </details>
+            <section class="panel" id="import-openings-box" style="display: none;">
+              <header class="panel-head"><h2>Your balance</h2></header>
+              <div id="import-openings"></div>
+            </section>
+            <div id="import-reconcile" class="panel"></div>
+            <div id="import-repairs" class="panel"></div>
+            <details id="import-ignored" class="import-ignored" style="display: none;"><summary></summary><ul id="import-ignored-list"></ul></details>
+            <button type="button" class="text-btn" id="import-dry-run-btn">See exactly what would change</button>
+            <section class="panel" id="import-dry-run" aria-live="polite" hidden></section>
+            <div class="import-actions">
+              <button id="import-cancel-btn" class="btn btn-secondary btn-lg" type="button">Cancel</button>
+              <button id="upload-bank-btn" class="btn btn-primary btn-lg" type="button" disabled>Import</button>
+            </div>
+          </div>
+
+          <section class="panel">
+            <header class="panel-head"><h2>Past imports</h2></header>
+            <p class="panel-note">Undo removes every movement that import added.</p>
+            <div id="import-history"></div>
+          </section>
+        </div>
+
+        <!-- REVIEW: one decision at a time, drawn by review.js -->
+        <div id="review-view" class="view-container">
+          <section class="hero" id="review-hero">
+            <div class="hero-head"><h1>Review</h1></div>
+            <p class="hero-title" id="review-title" aria-live="polite">&nbsp;</p>
+            <p class="hero-note" id="review-note">&nbsp;</p>
+            <div class="hero-progress" id="review-progress" hidden><i></i></div>
+          </section>
+          <div class="flow-grid" id="review-grid">
+            <div id="deck" class="deck"></div>
+            <div>
+              <section class="panel" id="review-next" hidden>
+                <header class="panel-head"><h2>Next up</h2><span class="step-count" id="review-next-count"></span></header>
+                <div id="review-next-list"></div>
+              </section>
+              <section class="panel">
+                <header class="panel-head"><h2>Your latest changes</h2></header>
+                <div id="change-history"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- SETTINGS -->
+        <div id="settings-view" class="view-container">
+          <section class="hero" id="sync-hero">
+            <div class="hero-head"><h1>Settings</h1></div>
+            <p class="hero-title" id="storage-title">&nbsp;</p>
+            <p class="hero-note" id="storage-note">&nbsp;</p>
+            <div class="hero-actions" data-only="notion">
+              <button id="sync-notion-btn" class="hero-btn" type="button">Sync now</button>
+              <p>Brings the latest from your Notion databases.</p>
+            </div>
+            <div id="sync-status" class="upload-status" role="status"></div>
+          </section>
+          <p class="notice warn" id="storage-notice" hidden></p>
+          <div class="flow-grid">
+            <section class="panel">
+              <header class="panel-head"><h2>Your goals</h2></header>
+              <button type="button" class="set-row" id="set-goal"><span><strong>Savings goal</strong><small>Part of your income you want to keep</small></span><b id="set-goal-value"></b></button>
+              <button type="button" class="set-row" id="set-budgets"><span><strong>Monthly budgets</strong><small id="set-budgets-note"></small></span><b id="set-budgets-value"></b></button>
+            </section>
+            <section class="panel">
+              <header class="panel-head"><h2>This device</h2></header>
+              <div class="set-row"><span><strong>Appearance</strong></span>
+                <div class="seg" id="set-theme" role="group" aria-label="Appearance"><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button></div></div>
+              <label class="set-row"><span><strong>Hide amounts</strong><small>Same as the eye at the top</small></span><input type="checkbox" class="switch" id="set-privacy"></label>
+              <a class="set-row" href="/logout"><span><strong>Log out</strong></span></a>
+            </section>
+          </div>
+          <details class="panel" id="categories-panel" data-only="database">
+            <summary class="panel-head"><h2>Categories</h2><span class="step-count" id="categories-count"></span></summary>
+            <div id="categories-list"></div>
+          </details>
+          <details class="panel" id="rules-panel" data-only="database">
+            <summary class="panel-head"><h2>Rules</h2><span class="step-count" id="rules-count"></span></summary>
+            <p class="panel-note">What each movement of a statement is, when the bank writes something you know. Two statements that show the same transfer always count more.</p>
+            <div id="rules-notice"></div>
+            <div id="rules-list"></div>
+          </details>
+          <details class="panel" id="people-panel" data-only="database">
+            <summary class="panel-head"><h2>You and people you know</h2><span class="step-count" id="people-count"></span></summary>
+            <div id="people-list"></div>
+          </details>
+          <details class="panel" id="learned-panel" data-only="database">
+            <summary class="panel-head"><h2>What the app remembers</h2><span class="step-count" id="learned-count"></span></summary>
+            <p class="panel-note">Your answers with “remember”, and the numbers it saw in your statements.</p>
+            <div id="learned-list"></div>
+          </details>
+          <details class="panel" id="banks-panel" data-only="database" hidden>
+            <summary class="panel-head"><h2>Banks you taught</h2><span class="step-count" id="banks-count"></span></summary>
+            <p class="panel-note">How the CSV of each one is read. A new one appears when you import its first file.</p>
+            <div id="banks-list"></div>
+          </details>
+          <section class="panel" id="your-data-panel" data-only="database">
+            <header class="panel-head"><h2>Your data</h2></header>
+            <p class="panel-note">Both files have names, account numbers and texts from your bank. Keep them somewhere private.</p>
+            <button type="button" class="set-row" id="btn-export-all"><span><strong>Export everything</strong><small>A .zip with every movement, account, category and setting, to open in a spreadsheet or another app</small></span><b>Export</b></button>
+            <button type="button" class="set-row" id="btn-backup"><span><strong>Download a backup</strong><small>A copy of the app's data, to put it back as it is today</small></span><b>Download</b></button>
+            <div class="upload-status" id="data-status" role="status"></div>
+          </section>
+          <details class="panel" id="zip-panel" hidden>
+            <summary class="panel-head"><h2><span data-only="notion">Restore from a Notion export</span><span data-only="database">Start from a .zip</span></h2></summary>
+            <p class="panel-note" data-only="database">Fills this empty app with a .zip of five CSV files: Incomes, Expenses, Transfers, Categories and Accounts. Once there is data it cannot be used, so it never replaces anything.</p>
+            <p class="panel-note" data-only="notion">Replaces what you see here with the contents of a .zip with your Notion Incomes, Expenses, Transfers, Categories and Accounts.</p>
+            <input type="file" id="zip-file" accept=".zip" hidden>
+            <div class="zip-row">
+              <button type="button" id="btn-browse-zip" class="btn btn-secondary">Choose a .zip</button>
+              <button id="upload-zip-btn" class="btn btn-primary" type="button" disabled><span data-only="notion">Replace my data</span><span data-only="database">Fill the app</span></button>
+            </div>
+            <div class="upload-status" id="zip-status" role="status"></div>
+          </details>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- Bottom Navigation Bar for Mobile -->
+    <nav class="mobile-bottom-nav">
+      <button class="mobile-nav-btn active" data-view="current-month">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Month</span>
+      </button>
+      <button class="mobile-nav-btn" data-view="year-overview">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+        <span>Year</span>
+      </button>
+      <button class="mobile-nav-btn nav-add" data-view="upload" aria-label="Import statements or add a movement">
+        <b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></b>
+      </button>
+      <button class="mobile-nav-btn" data-view="accounts">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+        <span>Accounts</span>
+      </button>
+      <button class="mobile-nav-btn" data-view="review">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <span>Review</span><i class="dot" id="mobile-review-dot" hidden></i>
+      </button>
+    </nav>
+
+    <!-- Modal for Category Budget Editor -->
+    <div class="modal-overlay" id="budget-modal" style="display: none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">Monthly budgets</h3>
+          <button class="modal-close-btn" id="btn-close-budget-modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">Set your target monthly expense budgets per category. Changes apply on all your devices.</p>
+          <div class="budget-inputs-list" id="budget-inputs-list"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btn-cancel-budget">Cancel</button>
+          <button class="btn btn-primary" id="btn-save-budget">Save Budgets</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal for Savings Rate Target Personalization -->
+    <div class="modal-overlay" id="savings-rate-modal" style="display: none;">
+      <div class="modal-card" style="max-width: 440px;">
+        <div class="modal-header">
+          <h3 class="modal-title">Savings goal</h3>
+          <button class="modal-close-btn" id="btn-close-savings-modal" aria-label="Close modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">The part of your income you want to keep each month.</p>
+          <div style="margin-top: 18px;">
+            <label for="savings-target-input" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary);">Keep this much of what comes in</label>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <input type="number" id="savings-target-input" min="1" max="100" step="1" value="20" class="filter-select" style="width: 120px; font-size: 18px; font-weight: 700; text-align: center; padding: 8px 12px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); color: var(--text-primary);" />
+              <span style="font-size: 20px; font-weight: 700; color: var(--text-primary);">%</span>
+            </div>
+            <div style="margin-top: 14px;">
+              <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">Quick Presets:</span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-secondary preset-savings-btn" data-rate="10">10% Conservative</button>
+                <button type="button" class="btn btn-sm btn-secondary preset-savings-btn" data-rate="20">20% Standard</button>
+                <button type="button" class="btn btn-sm btn-secondary preset-savings-btn" data-rate="30">30% Aggressive</button>
+                <button type="button" class="btn btn-sm btn-secondary preset-savings-btn" data-rate="50">50% FIRE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btn-cancel-savings">Cancel</button>
+          <button class="btn btn-primary" id="btn-save-savings">Save Goal</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Edit one movement -->
+  <div class="modal-overlay" id="txn-modal" style="display: none;">
+    <div class="modal-card" style="max-width: 460px;" role="dialog" aria-modal="true" aria-labelledby="txn-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="txn-modal-title"></h3>
+        <button class="modal-close-btn" data-close-txn aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="txn-modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-remove" id="txn-modal-remove" type="button">Remove</button>
+        <button class="btn btn-secondary" data-close-txn>Cancel</button>
+        <button class="btn btn-primary" id="txn-modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+  <!-- What is typed by hand: a movement, a category or an account. Drawn by manage.js -->
+  <div class="modal-overlay" id="form-modal" style="display: none;">
+    <form class="modal-card" style="max-width: 480px;" role="dialog" aria-modal="true" aria-labelledby="form-title" novalidate>
+      <div class="modal-header">
+        <h3 class="modal-title" id="form-title"></h3>
+        <button class="modal-close-btn" type="button" data-close-form aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="form-body"></div>
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+      <div class="modal-footer">
+        <button class="btn btn-remove" id="form-archive" type="button" hidden>Archive</button>
+        <button class="btn btn-secondary" type="button" id="form-cancel" data-close-form>Cancel</button>
+        <button class="btn btn-primary" id="form-save" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+  <!-- Detail sheet: from the bottom on phones, from the side on computers -->
+  <div class="sheet-veil" id="sheet-veil"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert>
+    <div class="sheet-grip" id="sheet-grip"><i></i></div>
+    <button type="button" class="sheet-close" id="sheet-close" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="sheet-body" id="sheet-body"></div>
+  </section>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Scripts -->
+  <script src="app.js"></script>
+  <script src="looks.js"></script>
+  <script src="flow.js"></script>
+  <script src="forecast.js"></script>
+  <script src="review.js"></script>
+  <script src="workflow.js"></script>
+  <script src="manage.js"></script>
+  <script src="formats.js"></script>
+  <script src="rules.js"></script>
+  <script src="groups.js"></script>
+  <script src="start.js"></script>
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
+</body>
+</html>

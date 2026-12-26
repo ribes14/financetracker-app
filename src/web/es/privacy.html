@@ -1,0 +1,41 @@
+    <article class="page"><h1>Privacidad</h1>
+      <p>FinanceTracker no recoge ningún dato tuyo. No hay cuenta, ni servidor con tus movimientos, ni cookies, ni estadísticas, ni publicidad.</p>
+
+      <h2>Qué se guarda y dónde</h2>
+      <table><tr><th>Qué</th><th>Dónde</th></tr>
+        <tr><td>Movimientos, cuentas, categorías, reglas y ajustes</td><td>En el navegador de tu dispositivo</td></tr>
+        <tr><td>Los extractos que abres</td><td>En tu dispositivo, hasta que terminas la importación. El archivo original no se toca</td></tr>
+        <tr><td>Las copias que hace la app antes de cada cambio</td><td>En tu dispositivo. Son pocas y las antiguas se borran solas</td></tr>
+        <tr><td>Las copias que guardas o compartes tú</td><td>Donde tú elijas</td></tr></table>
+      <p>Para borrarlo todo: <em>Settings → Delete everything</em>, o borra los datos de este sitio en el navegador.</p>
+
+      <h2>Qué ve quien aloja la web</h2>
+      <p>Lo mismo que con cualquier página: que una dirección de internet ha pedido los archivos de la app, y cuándo. Nunca tus movimientos. Tu navegador también vuelve a preguntar de vez en cuando si hay una versión nueva.</p>
+
+      <h2>Cómo se impide que salga algo</h2>
+      <ul>
+        <li>La página que tiene tus datos lleva una orden para el navegador, la <em>política de seguridad de contenido</em>, que no la deja conectar con ningún sitio.</li>
+        <li>Los archivos de la app los trae otra página, oculta y aparte, que solo puede hablar con este mismo sitio y nunca recibe tus datos.</li>
+        <li>Cada cambio del código pasa por una prueba que importa extractos inventados en un navegador y revisa todas las peticiones, una a una.</li>
+      </ul>
+
+      <!--if android--><h2 id="android">En la app para Android</h2>
+      <p>La app que se descarga como APK no tiene permiso de internet. No es una promesa nuestra: Android le niega la conexión.</p>
+      <p><strong>Cómo comprobarlo.</strong> En tu móvil, en <em>Ajustes → Aplicaciones → FinanceTracker</em>, el uso de datos es siempre cero y en <em>Permisos</em> dice que no se ha solicitado ninguno. Esa segunda línea no basta por sí sola, porque Android no cuenta ahí el acceso a internet. Para estar seguro, mira la lista de permisos del archivo: está vacía. Sirve cualquier app que enseñe todos los permisos de las demás, o un ordenador: <code>aapt2 dump permissions FinanceTracker.apk</code>.</p>
+      <ul>
+        <li>No se envía nada para buscar versiones nuevas, y los datos no van en las copias que Android hace en tu cuenta de Google.</li>
+        <li>Lo que compartes, guardas o abres en el navegador va a la app que elijas, y esa puede tener internet.</li>
+        <li>Los datos se borran al desinstalar la app o al borrar sus datos en los ajustes del móvil.</li>
+      </ul><!--end-->
+
+      <h2>Qué no se puede garantizar</h2>
+      <ul>
+        <li><strong>Que la web sea siempre honrada.</strong> Quien la publica podría cambiarla mañana, como en cualquier página. El código y las sumas de cada versión son públicos para que se pueda notar.</li>
+        <li><strong>Que la barrera sea total.</strong> El navegador no impide que una página pida archivos a su propio sitio ni que abra otra dirección. La app no lo usa para enviar nada, y las pruebas lo vigilan, pero la garantía ahí es el código y no el navegador.</li>
+        <li><strong>Tu dispositivo.</strong> Los datos no van cifrados. Los protege su bloqueo. Las extensiones del navegador pueden leer lo que ves.</li>
+        <li><strong>Las copias sin contraseña.</strong> Quien tenga el archivo puede leerlo.</li>
+        <li><strong>Un caso raro al compartir en Android.</strong> Si borras los datos del sitio pero dejas la app instalada, ábrela una vez antes de compartirle un extracto. Si no, el móvil podría enviar ese archivo a este sitio, que lo rechazaría sin guardarlo.</li>
+      </ul>
+
+      <h2>Cambios</h2>
+      <p>Si algún día hubiera algo que saliera del dispositivo, sería opcional y se explicaría aquí antes.</p></article>

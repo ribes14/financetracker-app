@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Data (not tracked - persisted in Docker volumes)
+data/
+
+# Backups
+backups/
+*.tar.gz
+
+# Secrets
+.env
+.venv/
+.pytest_cache/
+
+# Real bank statements - never commit
+example-data/
+
+# Windows marks on downloaded files
+*:Zone.Identifier
+
+# Python for the browser: src/backend/device/runtime.py downloads it
+src/frontend/device/runtime/
+
+# The site and the public repository, made by src/backend/device/build.py and public.py
+build/
+
+# The Android app
+android/.gradle/
+android/**/build/
+/emulator*.log
+/sdk.log
+/statement.csv

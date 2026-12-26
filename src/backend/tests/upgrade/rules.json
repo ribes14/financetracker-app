@@ -1,0 +1,1 @@
+{"own_names": ["Jane Doe"], "people": {"SOMEONE ELSE": {"label": "Someone Else"}}, "revolut": {"card_topups": {"1111": "ImaginBank"}, "pockets": [{"match": "liquidez", "account": "Liquidity (Paid Account)"}], "self_transfer_hints": {"To Jane Doe": "Trade Republic"}}, "imaginbank": {"links": [{"match": "Revolut**9999", "account": "Revolut"}]}}

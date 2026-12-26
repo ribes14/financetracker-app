@@ -1,0 +1,18 @@
+{
+  "_comment": "Copied to $DATA_DIR/rules.json on first run. Edit THAT file (it lives in the data volume, not in git). It starts without names, cards or accounts: the README shows how to write yours.",
+  "own_names": [],
+  "own_ibans": {},
+  "revolut": {
+    "card_topups": {},
+    "pockets": [],
+    "self_transfer_hints": {},
+    "fees_as_expense": true
+  },
+  "imaginbank": {
+    "links": [],
+    "income_labels": { "TRANSFER. EN DIV.": "Dividend" },
+    "ambiguous": []
+  },
+  "people": {},
+  "match_window_days": 3
+}

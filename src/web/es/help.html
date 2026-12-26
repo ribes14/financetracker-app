@@ -1,0 +1,43 @@
+    <article class="page"><h1>Ayuda</h1>
+      <p>Por ahora la app está en inglés. Entre paréntesis va el nombre de cada botón.</p>
+
+      <h2 id="instalar">Instalar</h2>
+      <h3>iPhone y iPad</h3>
+      <p>Hazlo <strong>antes de importar nada</strong>: lo que guardes en Safari no pasa a la app instalada, y Safari puede borrarlo tras 7 días sin entrar.</p>
+      <ol><li>Abre la app en Safari.</li><li>Pulsa Compartir y elige <em>Añadir a pantalla de inicio</em>.</li><li>Entra desde el icono nuevo.</li></ol>
+      <h3>Android y ordenador</h3>
+      <p>En los ajustes de la app (<em>Settings → Install the app</em>), o en el menú del navegador, <em>Instalar aplicación</em>. En Android, después puedes compartir el extracto desde la app de tu banco y elegir FinanceTracker.</p>
+
+      <!--if android--><h3 id="android">App para Android (APK)</h3>
+      <p>La misma app, con todo dentro. No tiene permiso para usar internet, así que el propio Android no la deja enviar nada.</p>
+      <ol><li>Descarga <a href="{{source}}/releases/latest">la última versión</a>: el archivo <code>FinanceTracker.apk</code>. Cógela solo de ahí.</li>
+        <li>Abre el archivo. Android te pide que permitas a tu navegador instalar apps. Después puedes volver a quitarlo.</li>
+        <li>Play Protect puede ofrecerte analizarla o decir que no conoce a quien la hizo.</li></ol>
+      <p>Durante 2027, y cada vez en más países, Android también frenará las apps cuyo autor no esté registrado en Google. Si te pasa, la página de descarga dice qué hacer.</p>
+      <ul><li><strong>Versiones nuevas.</strong> La app no puede buscarlas. La que tienes está al final de <em>Settings</em>. Descarga la nueva y ábrela: se instala encima y tus datos se conservan. Una app como Obtainium puede vigilar la página de descarga por ti.</li>
+        <li><strong>No la desinstales para actualizarla.</strong> Eso borra tus datos. Si Android dice que no es compatible o que entra en conflicto con otra, guarda antes una copia.</li>
+        <li><strong>Si usabas la app en el navegador,</strong> tus datos no pasan solos a esta. Guarda allí una copia y restáurala aquí.</li></ul><!--end-->
+
+      <h2 id="extracto">Conseguir el extracto</h2>
+      <p>Busca «exportar», «extracto» o «descargar movimientos» en la app o la web de tu banco, y elige <strong>CSV</strong>. Los de Revolut, ImaginBank y Trade Republic se reconocen solos. Con otro banco, la primera vez la app te enseña unas filas y te pregunta qué es cada columna. Solo entiende euros. No lee PDF.</p>
+
+      <h2 id="copia">Guardar una copia</h2>
+      <p>Tus datos solo están en tu dispositivo. Si lo pierdes, se van con él. En <em>Settings → Save a copy</em> obtienes un archivo con todo. Guárdalo fuera de ese dispositivo.</p>
+      <ul><li>Con contraseña (<em>Password</em>), nadie puede leerlo sin ella. <strong>Si la olvidas, nadie puede recuperarlo.</strong></li>
+        <li>Para volver a usarlo, aquí o en otro dispositivo: <em>Settings → Restore a copy</em>.</li>
+        <li>La app te avisa cuando hace tiempo que no guardas una.</li></ul>
+
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      <details><summary>¿Cuánto cuesta?</summary><p>Nada. No hay versión de pago ni publicidad.</p></details>
+      <details><summary>¿Tengo que dar las claves de mi banco?</summary><p>No, nunca. La app solo lee archivos que descargas tú.</p></details>
+      <details><summary>¿Puedo ver lo mismo en el móvil y en el ordenador?</summary><p>No a la vez. Puedes llevar una copia de uno a otro, pero sustituye a lo que haya: no se juntan.</p></details>
+      <details><summary>¿Por qué tarda la primera vez?</summary><p>Porque descarga el programa entero, unos 17 MB. Después se abre en pocos segundos, también sin conexión.</p></details>
+      <details><summary>Ha desaparecido todo. ¿Qué hago?</summary><p>Mira primero si has abierto la app en otro navegador, en una ventana privada o fuera del icono instalado: cada uno guarda lo suyo. Si no está en ninguno, restaura tu última copia. Sin copia no se puede recuperar, porque nadie más tiene tus datos.</p></details>
+      <details><summary>He abierto una copia equivocada</summary><p>En <em>Settings → Restore a copy</em> hay una lista de copias que la app hace sola. Elige la que dice <em>Before opening a copy</em>.</p></details>
+      <details><summary>¿Qué navegadores sirven?</summary><p>Chrome, Edge y Firefox desde 2023, y Safari desde iOS 16.4. En una ventana privada, los datos se borran al cerrarla.</p></details>
+      <details><summary>Va lenta en mi móvil</summary><p>En <em>Settings → Technical details</em> puedes medirla con datos inventados. Esos tiempos, junto con el modelo del móvil, ayudan mucho al avisar.</p></details>
+
+      <h2 id="fallo">Avisar de un fallo</h2>
+      <p><!--if source-->Escribe en <a href="{{source}}/issues">la página de avisos</a>. Es pública.<!--else-->La página de avisos estará enlazada aquí en cuanto se publique el código. Será pública.<!--end--> Cuenta qué hiciste, qué esperabas y qué pasó, con el navegador, el dispositivo y la versión, que está al final de <em>Settings</em>.</p>
+      <p><strong>No adjuntes extractos, copias ni capturas con tus movimientos.</strong> Si el problema es un archivo, envía solo la fila de los títulos y una fila inventada con la misma forma.</p>
+      <p>Las cifras de la app son orientativas. No son asesoramiento financiero ni fiscal.</p></article>

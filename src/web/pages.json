@@ -1,0 +1,25 @@
+{
+  "words": {
+    "es": {
+      "skip": "Ir al contenido", "menu": "Principal", "more": "Más", "home": "", "help": "Ayuda", "help_url": "ayuda/", "privacy": "Privacidad", "privacy_url": "privacidad/",
+      "licences": "Licencias", "licences_url": "licencias/", "code": "Código", "report": "Avisar de un fallo", "other_lang": "en", "other_name": "English", "version_word": "Versión",
+      "legal": "Las cifras son orientativas y no son asesoramiento financiero ni fiscal. FinanceTracker no tiene relación con los bancos que se mencionan."
+    },
+    "en": {
+      "skip": "Skip to content", "menu": "Main", "more": "More", "home": "en/", "help": "Help", "help_url": "en/help/", "privacy": "Privacy", "privacy_url": "en/privacy/",
+      "licences": "Licences", "licences_url": "en/licences/", "code": "Source code", "report": "Report a problem", "other_lang": "es", "other_name": "Español", "version_word": "Version",
+      "legal": "The figures are a guide, not financial or tax advice. FinanceTracker has no relation with the banks it mentions."
+    }
+  },
+  "pages": {
+    "": { "lang": "es", "other": "en/", "body": "es/home.html", "title": "FinanceTracker: tus extractos, sin dárselos a nadie", "description": "Sube los extractos de tu banco y mira en qué se va cada mes. Gratis, sin cuenta y con los datos solo en tu dispositivo." },
+    "ayuda/": { "lang": "es", "other": "en/help/", "body": "es/help.html", "title": "Ayuda de FinanceTracker", "description": "Cómo descargar el extracto, instalar la app, guardar una copia y avisar de un fallo." },
+    "privacidad/": { "lang": "es", "other": "en/privacy/", "body": "es/privacy.html", "title": "Privacidad de FinanceTracker", "description": "Qué se guarda, dónde, qué puede hacer la app y qué no se puede garantizar." },
+    "licencias/": { "lang": "es", "other": "en/licences/", "body": "es/licences.html", "title": "Licencias de FinanceTracker", "description": "El software libre que lleva dentro la app." },
+    "en/": { "lang": "en", "other": "", "body": "en/home.html", "title": "FinanceTracker: your statements, handed to nobody", "description": "Add your bank statements and see where each month goes. Free, without an account, and with the data only on your device." },
+    "en/help/": { "lang": "en", "other": "ayuda/", "body": "en/help.html", "title": "FinanceTracker help", "description": "How to download a statement, install the app, save a copy and report a problem." },
+    "en/privacy/": { "lang": "en", "other": "privacidad/", "body": "en/privacy.html", "title": "FinanceTracker privacy", "description": "What is saved, where, what the app can do, and what cannot be guaranteed." },
+    "en/licences/": { "lang": "en", "other": "licencias/", "body": "en/licences.html", "title": "FinanceTracker licences", "description": "The free software inside the app." },
+    "404.html": { "lang": "es", "body": "es/lost.html", "title": "Página no encontrada", "description": "Esta página no existe." }
+  }
+}

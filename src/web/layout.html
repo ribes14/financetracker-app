@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="{{policy}}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a5c4a">
+  <!--if url--><link rel="canonical" href="{{url}}{{path}}"><meta property="og:url" content="{{url}}{{path}}"><!--end-->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FinanceTracker">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:image" content="{{picture}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="{{up}}icons/icon.svg">
+  <link rel="apple-touch-icon" href="{{up}}icons/apple-180.png">
+  <link rel="preload" href="{{up}}fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{up}}web.css">
+  <script src="{{up}}web.js" defer></script>
+</head>
+<body class="is-{{page}}">
+  <a class="skip" href="#content">{{skip}}</a>
+  <header class="top">
+    <a class="brand" href="{{up}}{{home}}"><img src="{{up}}icons/icon.svg" width="32" height="32" alt="">FinanceTracker</a>
+    <nav aria-label="{{menu}}">
+      <a href="{{up}}{{help_url}}">{{help}}</a>
+      <!--if other_url--><a href="{{other_url}}" hreflang="{{other_lang}}" lang="{{other_lang}}">{{other_name}}</a><!--end-->
+    </nav>
+  </header>
+  <main id="content">
+{{body}}
+  </main>
+  <footer class="foot">
+    <nav aria-label="{{more}}">
+      <a href="{{up}}{{help_url}}">{{help}}</a>
+      <a href="{{up}}{{privacy_url}}">{{privacy}}</a>
+      <a href="{{up}}{{licences_url}}">{{licences}}</a>
+      <!--if source--><a href="{{source}}">{{code}}</a><a href="{{source}}/issues">{{report}}</a><!--end-->
+    </nav>
+    <p>{{legal}}</p>
+    <p>{{version_word}} {{version}}</p>
+  </footer>
+</body>
+</html>

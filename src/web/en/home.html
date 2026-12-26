@@ -1,0 +1,74 @@
+    <section class="hero">
+      <svg class="line" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 520C520 520 470 150 860 150" fill="none" stroke="#0f7a63" stroke-width="54" stroke-linecap="round"/></svg>
+      <div>
+        <div>
+          <h1>Your statements, handed to nobody</h1>
+          <p class="lead">See where each month goes with the files of your bank. They are read and kept on your device.</p>
+          <a class="button" href="../app/">Open the app</a>
+          <!--if android--><p class="or"><a href="{{source}}/releases/latest/download/FinanceTracker.apk">Download for Android (APK)</a>: it has no internet permission. <a href="help/#android">How to install it</a></p><!--end-->
+          <small>Free, and without an account. The first time it downloads about 17 MB.</small>
+        </div>
+        <div class="phone"><img src="../pictures/month.webp" width="780" height="1688" alt="A month in the app: what is spent so far against the month before, and the spending by category, with invented data" fetchpriority="high"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>From the file of your bank to your month</h2>
+      <ol class="path">
+        <li><h3>Download the statement</h3><p>On the website or the app of your bank, as a CSV file.</p></li>
+        <li><h3>Open it here</h3><p>One bank or several at once. Before anything is saved, you see what will be added.</p></li>
+        <li><h3>Answer the doubts</h3><p>If a payment can be more than one thing, the app asks you, and it can remember the answer.</p></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>What you will see</h2>
+      <div class="intro"><p>The pictures are of the app, with invented movements.</p></div>
+      <div class="shows">
+        <article><div class="phone"><img src="../pictures/year.webp" width="780" height="1688" loading="lazy" alt="A year in the app: what was kept, month by month, and where the money went"></div>
+          <div><h3>The whole year at a glance</h3><p>How much came in, how much you kept and where the rest went. Transfers between your own accounts are paired and do not count as spending.</p></div></article>
+        <article><div class="phone"><img src="../pictures/import.webp" width="780" height="1688" loading="lazy" alt="Reviewing a statement before saving it"></div>
+          <div><h3>Nothing gets in without you seeing it</h3><p>What you already had is not added twice. And any import can be undone as a whole.</p></div></article>
+        <article><div class="phone"><img src="../pictures/accounts.webp" width="780" height="1688" loading="lazy" alt="Net worth and the balance of each account"></div>
+          <div><h3>All your accounts together</h3><p>The balance of each one, how the total has changed, and a forecast from your months.</p></div></article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Banks it already knows</h2>
+      <ul class="banks"><li>Revolut</li><li>ImaginBank</li><li>Trade Republic</li></ul>
+      <div class="intro"><p>Is yours another one? If it gives you a CSV in euros, the first time you say what each column is, and the app remembers it. FinanceTracker has no relation with any bank and never asks for your passwords.</p></div>
+    </section>
+
+    <section>
+      <h2>How the privacy works</h2>
+      <div class="intro"><p>When you open the page, the whole program is downloaded, and it runs inside your browser. It is like a notebook: whoever gives it to you does not see what you write.</p></div>
+      <div class="two">
+        <div><h3>What holds</h3><ul>
+          <li><strong>Your movements are not sent.</strong> The page of the app tells the browser not to let it connect to anything.</li>
+          <li><strong>There is no account, cookies or statistics.</strong> We do not know who uses it or what for.</li>
+          <li><strong>It works without connection</strong> once it is downloaded.</li>
+        </ul></div>
+        <div class="limits"><h3>What we cannot guarantee</h3><ul>
+          <li><strong>That nobody changes the site tomorrow.</strong> It is the limit of any web page. That is why the code is public and every version can be compared.</li>
+          <li><strong>What happens on your device.</strong> The data is not encrypted: the lock of your phone or computer protects it, and a browser extension could see it.</li>
+          <li><strong>That the browser does not delete it.</strong> Save a copy: it takes two taps, and it can have a password.</li>
+        </ul></div>
+      </div>
+      <div class="intro"><p><a href="privacy/">The whole explanation</a></p></div>
+    </section>
+
+    <section class="check">
+      <h2>Do not trust us: check it</h2>
+      <ol>
+        <li><h3>Use airplane mode</h3><p>Install the app, open it once, turn off the connection and import a statement. It works the same, because it needs nobody.</p></li>
+        <li><h3>Look at what goes out</h3><p>On a computer, press F12, open the “Network” panel and import a file. You will only see files of the app itself.</p></li>
+        <li><h3>Read the code</h3><p><!--if source-->All of it is in <a href="{{source}}">its public repository</a>, with the tests that watch that nothing goes out.<!--else-->It is open, with the tests that watch that nothing goes out. The link will be here as soon as it is published.<!--end--></p></li>
+        <li><h3>Compare the version</h3><p>Anybody can build the site from the code and check that it is the same one, file by file, with <a href="../SHA256SUMS.txt">these checksums</a>.</p></li>
+      </ol>
+    </section>
+
+    <section class="last">
+      <h2>Try it with one statement</h2>
+      <div class="intro"><p>If it is not for you, delete everything from the settings and that is it. <strong>On an iPhone, add it to your home screen first:</strong> the app tells you how.</p><a class="button" href="../app/">Open the app</a></div>
+    </section>

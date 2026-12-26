@@ -1,0 +1,26 @@
+name: Problem / Fallo
+description: Something does not work. / Algo no funciona.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public. Do not attach statements, copies of the app or pictures with your movements.**
+        **Esta página es pública. No adjuntes extractos, copias de la app ni capturas con tus movimientos.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what did you expect, and what happened? / ¿Qué hiciste, qué esperabas y qué pasó?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Device, browser and version of the app / Dispositivo, navegador y versión de la app
+      description: The version is at the end of Settings. / La versión está al final de Settings.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data / Datos privados
+      options:
+        - label: There is no real bank data here. / Aquí no hay datos bancarios reales.
+          required: true

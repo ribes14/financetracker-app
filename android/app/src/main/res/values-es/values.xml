@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_link">¿Abrir en tu navegador?</string>
+    <string name="open_link_text">%s\n\nEsta app no puede usar internet. Lo abrirá tu navegador.</string>
+    <string name="open">Abrir</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">Aceptar</string>
+    <string name="no_browser">No hay ninguna app que lo abra</string>
+    <string name="back">Volver a la app</string>
+    <string name="installed">Versión instalada: %s</string>
+    <string name="saved">Archivo guardado</string>
+    <string name="not_saved">No se ha podido guardar el archivo</string>
+    <string name="old_webview">FinanceTracker necesita una versión más nueva de una parte de tu móvil que se llama WebView del sistema Android (o Chrome). Actualízala desde la tienda de tu móvil y vuelve a abrir la app.\n\nSi ya tenías datos aquí, siguen guardados.</string>
+    <string name="stopped">Tu móvil ha cerrado la app varias veces, seguramente por falta de memoria. Cierra otras apps y vuelve a intentarlo.\n\nLo que tenías guardado sigue aquí.</string>
+    <string name="again">Reintentar</string>
+</resources>

@@ -1,0 +1,65 @@
+/* Only for the site without server: the start, the copies and the notices. The colours are the ones of style.css and flow.css */
+#device-start { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px max(24px, env(safe-area-inset-left)); overflow: auto;
+  background: #0a5c4a; color: #fff; text-align: center; font-size: 16px; line-height: 1.5; transition: opacity .3s; }
+#device-start[hidden] { display: none; }
+#device-start.is-gone { opacity: 0; pointer-events: none; }
+#device-start img { border-radius: 18px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+#device-start h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+#device-step { color: #d6ebe4; min-height: 24px; font-variant-numeric: tabular-nums; }
+.device-bar { width: min(280px, 70vw); height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.device-bar[hidden] { display: none; }
+.device-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: #7cf0c4; transition: width .2s; }
+.device-bar.is-open i { width: 35%; animation: device-wait 1.4s ease-in-out infinite; }
+@keyframes device-wait { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+#device-more { max-width: 420px; display: grid; gap: 12px; }
+#device-more p { color: #d6ebe4; }
+#device-more .device-small { font-size: 14px; }
+.device-late { opacity: 0; animation: device-late 0s 90s forwards; }
+@keyframes device-late { to { opacity: 1; } }
+#device-start.is-telling { justify-content: safe center; }
+.is-telling #device-step { font-size: 20px; font-weight: 700; color: #fff; }
+#device-more button { min-height: 48px; border: 0; border-radius: 24px; padding: 0 24px; background: #fff; color: #0a5c4a; font: inherit; font-weight: 700; cursor: pointer; }
+#device-more button.is-quiet { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .5); }
+#device-more button:focus-visible { outline: 3px solid #7cf0c4; outline-offset: 2px; }
+.device-steps { display: grid; gap: 10px; padding: 0; list-style: none; counter-reset: step; text-align: left; }
+.device-steps li { position: relative; counter-increment: step; padding: 2px 0 2px 40px; }
+.device-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #7cf0c4; color: #06382d; font-weight: 700; font-size: 14px; }
+.device-steps svg { vertical-align: -4px; }
+
+button, input, select, textarea { font-family: inherit; }
+.device-dialog h2:focus { outline: none; }
+
+/* A notice at the top of the screens. It never covers anything */
+.device-note { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-color); }
+.device-note > span { flex: 1 1 240px; }
+.device-note strong { display: block; font-size: 15px; }
+.device-note small { display: block; font-size: 13px; color: var(--text-secondary); }
+.device-note div { display: flex; gap: 8px; }
+.device-btn { min-height: 44px; border: 1px solid transparent; border-radius: 22px; padding: 0 18px; background: #0a5c4a; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+a.device-btn { display: grid; place-items: center; text-decoration: none; }
+.device-btn.is-quiet { background: none; border-color: var(--border-color); color: var(--text-primary); }
+.device-btn.is-danger { background: #b3261e; }
+.device-btn:disabled { opacity: .55; cursor: default; }
+
+.device-dialog { margin: auto; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 20px; padding: 22px; background: var(--bg-card); color: var(--text-primary); font-size: 15px; line-height: 1.5; }
+.device-dialog::backdrop { background: rgba(8, 12, 18, .55); }
+.device-dialog h2 { font-size: 20px; letter-spacing: -.01em; margin-bottom: 6px; }
+.device-dialog p { margin: 8px 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.device-dialog p.is-wrong { color: var(--color-expense-hover); font-weight: 600; }
+[data-theme="dark"] .device-dialog p.is-wrong { color: #ff8f88; }
+.device-dialog label { display: block; margin-top: 14px; font-weight: 600; }
+.device-dialog input:is([type="password"], [type="text"]) { width: 100%; min-height: 46px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-app); color: inherit; font: inherit; font-size: 16px; }
+.device-dialog .device-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 400; color: var(--text-secondary); min-height: 32px; }
+.device-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.device-actions .device-btn { flex: 1 1 130px; }
+.device-dialog .device-steps { margin: 12px 0; }
+.device-list { margin-top: 8px; }
+.device-list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-top: 1px solid var(--border-color); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.device-list small { color: var(--text-secondary); }
+.device-dialog table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.device-dialog :is(th, td) { padding: 6px 0; border-bottom: 1px solid var(--border-color); text-align: left; font-weight: 400; vertical-align: top; }
+.device-dialog td { text-align: right; font-weight: 600; padding-left: 12px; }
+.device-links { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 10px; font-size: 14px; }
+.device-links a { display: inline-block; padding: 8px 0; color: var(--text-secondary); }
+#zip-panel { display: none !important; }        /* the five files of Notion: here one restores a copy */
+@media (prefers-reduced-motion: reduce) { .device-bar.is-open i { animation-duration: 4s; } #device-start { transition: none; } }

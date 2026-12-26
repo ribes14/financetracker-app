@@ -1,0 +1,41 @@
+    <article class="page"><h1>Privacy</h1>
+      <p>FinanceTracker does not collect any data of yours. There is no account, no server with your movements, no cookies, no statistics and no ads.</p>
+
+      <h2>What is saved, and where</h2>
+      <table><tr><th>What</th><th>Where</th></tr>
+        <tr><td>Movements, accounts, categories, rules and settings</td><td>In the browser of your device</td></tr>
+        <tr><td>The statements you open</td><td>On your device, until you finish the import. The original file is not touched</td></tr>
+        <tr><td>The copies that the app makes before each change</td><td>On your device. They are few, and the old ones are deleted by themselves</td></tr>
+        <tr><td>The copies that you save or share</td><td>Where you choose</td></tr></table>
+      <p>To delete it all: <em>Settings → Delete everything</em>, or delete the data of this site in the browser.</p>
+
+      <h2>What the host of the site sees</h2>
+      <p>The same as with any page: that an internet address asked for the files of the app, and when. Never your movements. Your browser also asks now and then if there is a new version.</p>
+
+      <h2>How it is kept from going out</h2>
+      <ul>
+        <li>The page that has your data carries an order for the browser, the <em>content security policy</em>, that does not let it connect to any site.</li>
+        <li>The files of the app are brought by another page, hidden and apart, that can only talk to this same site and never gets your data.</li>
+        <li>Every change of the code goes through a test that imports invented statements in a browser and looks at every request, one by one.</li>
+      </ul>
+
+      <!--if android--><h2 id="android">In the Android app</h2>
+      <p>The app that you download as an APK has no internet permission. It is not a promise of ours: Android refuses the connection.</p>
+      <p><strong>How to check it.</strong> On your phone, in <em>Settings → Apps → FinanceTracker</em>, the use of data is always zero, and <em>Permissions</em> says that none was requested. That second line is not enough by itself: Android does not count internet there. To be sure, look at the list of permissions of the file. It is empty. Any app that shows every permission of the others can do it, or a computer: <code>aapt2 dump permissions FinanceTracker.apk</code>.</p>
+      <ul>
+        <li>Nothing is sent to look for new versions, and the data does not go in the copies that Android makes in your Google account.</li>
+        <li>What you share, save or open in the browser goes to the app that you choose, and that one may have internet.</li>
+        <li>The data is deleted when you uninstall the app or delete its data in the settings of the phone.</li>
+      </ul><!--end-->
+
+      <h2>What cannot be guaranteed</h2>
+      <ul>
+        <li><strong>That the site is always honest.</strong> Whoever publishes it could change it tomorrow, as with any page. The code and the checksums of each version are public so that it can be noticed.</li>
+        <li><strong>That the barrier is total.</strong> The browser does not stop a page from asking its own site for files, or from opening another address. The app does not use that to send anything, and the tests watch it, but there the guarantee is the code and not the browser.</li>
+        <li><strong>Your device.</strong> The data is not encrypted. Its lock protects it. Browser extensions can read what you see.</li>
+        <li><strong>Copies without a password.</strong> Whoever has the file can read it.</li>
+        <li><strong>A rare case when sharing on Android.</strong> If you delete the data of the site but leave the app installed, open it once before you share a statement with it. Otherwise the phone could send that file to this site, that would refuse it without saving it.</li>
+      </ul>
+
+      <h2>Changes</h2>
+      <p>If one day something had to leave the device, it would be optional, and it would be explained here before.</p></article>
