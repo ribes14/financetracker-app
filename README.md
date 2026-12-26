@@ -9,17 +9,17 @@ See where your money goes each month with the statements of your bank, without h
 <p>
   <img src="src/web/pictures/month.webp" width="230" alt="A month: what is spent so far against the month before, and the spending by category">
   <img src="src/web/pictures/year.webp" width="230" alt="A year: what was kept each month and where the money went">
-  <img src="src/web/pictures/import.webp" width="230" alt="Reviewing a statement before saving it">
+  <img src="src/web/pictures/import.webp" width="230" alt="What you see after the first statement: your money in each account">
 </p>
 
 *All the data in the pictures is invented.*
 
 ## What it does
 
-- **Reads the CSV statements of your banks**, several at once. You see everything before it is saved.
+- **Reads the CSV statements of your banks**, several at once. Add the first one and see your money, without checking it movement by movement.
 - **Pairs the transfers between your own accounts**, so they do not count as spending or income.
 - **Does not add twice** what you already had, and can undo a whole import.
-- **Asks when it has a doubt**, and remembers the answer if you want. You can also write your own rules.
+- **Gives well known shops their category**, with a list inside the app. What you choose counts more, and you can write your own rules.
 - **Shows** each month against the one before, the year, your net worth and a forecast.
 
 ## Install it
@@ -46,7 +46,7 @@ It needs Chrome, Edge or Firefox from 2023 or later, or iOS 16.4 or later. The f
 
 | | |
 |---|---|
-| Revolut, ImaginBank, Trade Republic | Recognised without doing anything |
+| Revolut, ImaginBank, Trade Republic | Recognised without doing anything. From Revolut, savings and funds too, each one in its own account |
 | Any other one that gives a CSV in euros | The first time, you say what each column is. The app remembers it |
 
 It does not read PDF files, and it does not understand other currencies. This project has no relation with any bank.

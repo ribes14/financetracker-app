@@ -2,7 +2,8 @@
 import re
 from datetime import datetime
 
-from .categories import Memory, merchant
+from .categories import Memory, merchant, split_note
+from .readers.base import is_company
 
 MAX_SPLIT, DAYS_BEFORE = 6, 10
 _REAL_INCOME = re.compile(r"^(salary|nomina|n[oó]mina|interest|dividend|saveback|realized |.*\binterests?$|.*\bgift\b|estrenes)", re.I)
@@ -56,7 +57,7 @@ def candidates(data: dict, reviewed: set) -> list:
     out = []
     for r in data.get("incomes", []):
         text = r.get("income") or ""
-        if not r.get("id") or r["id"] in reviewed or _REAL_INCOME.match(text.strip()):
+        if not r.get("id") or r["id"] in reviewed or _REAL_INCOME.match(text.strip()) or is_company(split_note(text)[0]):
             continue
         shop = is_shop(text, memory)
         hint = split_hint(r["amount"], r["date"], expenses)

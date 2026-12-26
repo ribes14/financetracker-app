@@ -18,9 +18,10 @@ def session(api):  # noqa: F811
         api.sync_data = lambda: None                 # the fake Notion would come back empty
     p = upload(c).json
     out.append(("preview", 200, p))
-    ov = {**answers(p), **{e["id"]: {"from": "Revolut", "to": "MyInvestor"} for e in p["entries"] if e["kind"] == "transfer" and e["needs_input"]}}
+    ov = {**answers(p), **{e["id"]: {"from": "Revolut", "to": "MyInvestor"} for e in p["entries"] if e["kind"] == "transfer" and (e["needs_input"] or "?" in (e["from"], e["to"]))}}
     body = {"overrides": ov}
-    say("problems", commit(c, p))
+    moved = next(e["id"] for e in p["entries"] if e["kind"] == "transfer" and e["status"] == "new" and not e.get("trade"))
+    say("problems", commit(c, p, overrides={**ov, moved: {"from": "Revolut", "to": "Revolut"}}))
     say("dry import", commit(c, p, **body, dry_run=True))
     say("import", commit(c, p, **body))
     out.append(("again", 200, upload(c).json))
@@ -53,10 +54,14 @@ def comparable(name, answer):
         a["learn_ibans"].pop("ES0000000000000000000000", None)       # the one of the account of the file: only the database learns it
         a.pop("unassigned", None)                    # only the database can have two accounts of a bank
         assert a.pop("unknown", []) == []            # only the database can be taught another bank
-        for k in ("openings", "own", "who"):         # only the database works out balances and asks whose a transfer is
+        a["summary"].pop("needs_input")              # only Notion has to be answered
+        for k in ("openings", "own", "who", "joined", "pots"):         # only the database works out balances and asks whose a transfer is
             a.pop(k, None)
         for e in a["entries"]:
             e.pop("why", None)                       # only the database says it
+            if e["ask"] or e["conf"] in ("needs_input", "open"):
+                [e.pop(k) for k in ("conf", "needs_input", "notes")]
+                e.update({k: None for k in ("from", "to") if e[k] == "?"})
         a["files"] = [{k: v for k, v in f.items() if k not in ("account", "format", "how", "iban", "options")} for f in a["files"]]
     if name == "data":
         a = {s: [{k: v for k, v in r.items() if k not in ("grossAmount", "withholdingTax", "netAmount")} for r in a[s]] for s in ("incomes", "expenses", "transfers")}

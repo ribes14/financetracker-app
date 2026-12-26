@@ -1,20 +1,33 @@
-"""Revolut: the CSV of one account, in Spanish or English.
+"""Revolut: the CSV of one or several accounts, in Spanish or English.
 
-A file can have rows of several products. The main account is the one that is read. A file that only has another one
-(savings, a pocket) goes in `other`: it is only used if the user has an account for it."""
+A file can have rows of several products: the main account, savings, a fund. Each of the others goes in `parts`, for an account of its own.
+The main one also says when money goes to one of them ('To EUR Savings'), even if its rows are not in the file: that is a `_pot`.
+
+What only a storage with accounts of its own can use is marked `_auto`, with what it was before in `_instead` (see classify.build_entries)."""
 import csv
 import re
 from typing import List, Optional
 
 from ..models import Leg
 from ..util import norm, parse_dt, parse_number
-from .base import Reader, Statement, because, charge, column, entry, is_own, learned_hint, own_transfer, person_label, sniff_delim
+from .base import Reader, Statement, because, charge, column, entry, is_company, is_own, learned_hint, own_transfer, person_label, sniff_delim
 
 NAME = "Revolut"
-_MAIN = ("", "actual", "current", "corriente")
+_MAIN = ("", "actual", "current", "corriente", "cuentaactual", "cuentacorriente", "currentaccount")
 _TRANSFER_TYPES = {"transferir", "transfer", "transferencia", "transferencias"}
 _PERSON_RE = re.compile(r"^(?:transferencia\s+(?:a|de)|transfer\s+(?:to|from)|to|from|a|de|para|desde)\s+(.+)$", re.I)
 _TOPUP_RE = re.compile(r"(?:recarga de|top-up by)\s*\*?(\d{4})")
+_TOPUP_TYPES = {"topup", "topups", "recarga", "recargas", "deposit", "deposito", "depositos", "ingreso"}
+_PAID_BY = re.compile(r"^(?:(?:salary |bank )?(?:payment|transfer)|transferencia|pago|ingreso|n[oó]mina)\s+(?:from|de)\s+(.+)$", re.I)
+_OWN_TOPUP = re.compile(r"top-?\s?up|recarga|apple pay|google pay", re.I)
+_MOVED_ASIDE = _TRANSFER_TYPES | _TOPUP_TYPES | {"withdrawal", "retirada", "savings", "pocket"}
+# 'To EUR Savings', 'To pocket EUR Holidays from EUR', 'A EUR Vacaciones': the currency before the name is only written for what is yours
+_POT_RE = re.compile(r"^(?:to|from|a|al|de|del|desde|para)\s+(?:(?:pocket|hucha|bolsillo)\s+)?(?:EUR|€)\s+(.+?)(?:\s+(?:from|to|desde|a|de)\s+EUR)?$", re.I)
+_POT_WORDS = re.compile(r"^(?:(?:to|from|a|al|a la|de|del|de la|desde|para)\s+)?((?:(?:my|mi|your|tu)\s+)?(?:instant access savings|savings?|ahorros?|cuentas? remuneradas?|cuentas? de ahorros?|flexible cash funds?|money market funds?|"
+                        r"fondos? monetarios?|fondos? flexibles?|pockets?|huchas?|bolsillos?|vaults?|investment account|cuenta de inversi[oó]n|robo-?advisor)\b.*)$", re.I)
+
+
+_POT_SAYS = re.compile(r"\b(?:withdrawal|deposit|retirada|top-?up)\b", re.I)
 
 
 def detect(text: str) -> bool:
@@ -54,9 +67,18 @@ def parse(text: str, filename: str = "") -> Statement:
     done = lambda row: not get(row, "state") or norm(get(row, "state")).startswith("complet")
     products = {norm(get(row, "product")): get(row, "product") for _, row, _ in rows if done(row)}
 
+    balances = {}                       # the last one that was seen: the interest of another account can be told here without being paid here
+
+    def paid_here(row):
+        try:
+            return "main" in balances and bool(get(row, "balance")) and abs(parse_number(get(row, "balance"), ".") - balances["main"] - parse_number(get(row, "amount"), ".")) < 0.005 \
+                and parse_number(get(row, "amount"), ".") != 0
+        except ValueError:
+            return False
+
     def read(into, n, row, text_row, product=""):
         rtype = get(row, "type")
-        if not product and norm(rtype) in ("interes", "intereses", "interest"):
+        if not product and norm(rtype) in ("interes", "intereses", "interest") and not paid_here(row):
             into.skip(filename, n, "interest row (skipped, same as before)", text_row)
             return
         if into.is_foreign(get(row, "currency"), filename, n, text_row):
@@ -69,6 +91,8 @@ def parse(text: str, filename: str = "") -> Statement:
         except ValueError as e:
             into.skip(filename, n, str(e), text_row)
             return
+        if not product and bal is not None:
+            balances["main"] = bal
         into.legs.append(Leg(source=NAME, bank=READER.key, date=date, amount=amount,
                              description=get(row, "desc") or "Revolut Transaction",
                              raw_type=rtype, balance_after=bal, fee=fee, row=n, file=filename, extra={"product": product} if product else {}))
@@ -80,14 +104,22 @@ def parse(text: str, filename: str = "") -> Statement:
             out.skip(filename, n, f"product '{get(row, 'product')}' (only the main account is imported)", text_row)
         else:
             read(out, n, row, text_row)
-    out.main = bool(set(products) & {"actual", "current", "corriente"})
-    if len(products) == 1 and not set(products) & set(_MAIN):
-        product, = products.values()
-        out.other = Statement(product=product, ignored=[i for i in out.ignored if i.reason.startswith("state=")])
-        for n, row, text_row in rows:
-            if done(row):
-                read(out.other, n, row, text_row, product)
+    out.main = bool(set(products) & set(_MAIN[1:]))
+    for key, product in products.items():
+        if key not in _MAIN:
+            out.parts.append(Statement(product=product))
+            for n, row, text_row in rows:
+                if done(row) and norm(get(row, "product")) == key:
+                    read(out.parts[-1], n, row, text_row, product)
     return out
+
+
+def pot(leg: Leg) -> Optional[str]:
+    """Name of the savings, pocket or fund that a row of the main account moves money with, if it says it."""
+    if leg.extra.get("product") or norm(leg.raw_type) not in _MOVED_ASIDE:
+        return None
+    found = _POT_RE.match(leg.description.strip()) or _POT_WORDS.match(leg.description.strip())
+    return found and (" ".join(_POT_SAYS.sub(" ", found.group(1)).split()) or "Savings")
 
 
 def topup_card(description: str) -> Optional[str]:
@@ -101,7 +133,8 @@ def classify(leg: Leg, rules) -> List[dict]:
     desc, low = leg.description, leg.description.lower()
     out: List[dict] = []
     card = topup_card(desc)
-    transferish = norm(leg.raw_type) in _TRANSFER_TYPES
+    aside, name = leg.extra.get("product"), pot(leg)
+    transferish = norm(leg.raw_type) in (_MOVED_ASIDE if aside else _TRANSFER_TYPES)
     if card:
         acc = (r.get("card_topups") or {}).get(card) or rules.get("_cards", {}).get(card)
         out.append(because(own_transfer(leg, acc, "certain", "" if acc else f"top-up from unknown card *{card}"),
@@ -109,7 +142,7 @@ def classify(leg: Leg, rules) -> List[dict]:
     elif transferish and any(re.search(p["match"], low) for p in r.get("pockets", [])):
         acc = next(p["account"] for p in r["pockets"] if re.search(p["match"], low))
         out.append(because(own_transfer(leg, acc, "certain"), f"Your rule for Revolut: the text says that it goes with {acc}."))
-    elif transferish and leg.extra.get("product"):          # savings only receive money from you, and give it back to you
+    elif transferish and aside:                             # savings only receive money from you, and give it back to you
         out.append(because(own_transfer(leg, learned_hint(leg, rules)), "Savings only move money with you."))
     elif transferish:
         pm = _PERSON_RE.match(desc.strip())
@@ -129,10 +162,31 @@ def classify(leg: Leg, rules) -> List[dict]:
     else:
         back = leg.amount > 0 and re.search(r"refund|reembols|devoluc|cardpayment|pagocontarjeta", norm(leg.raw_type))
         out.append(entry("expense" if leg.amount < 0 else "refund" if back else "income", leg, account=leg.source))
+    out[0] = _auto(leg, out[0], name, rules) if not card and out[0]["kind"] != "transfer" else out[0]
     # Revolut takes the fee from the balance on top of the amount: without its own expense the balance drifts
     if r.get("fees_as_expense", True) and leg.fee > 0:
         out.append(charge(leg, leg.fee, f"Fee - {desc}", "fee"))
     return out
 
 
-READER = Reader("revolut", NAME, detect, parse, classify, paid_with=topup_card)
+def _auto(leg: Leg, was: dict, name: Optional[str], rules) -> dict:
+    """What the row says when the app can have an account for each thing of the bank."""
+    e, by = None, _PAID_BY.match(leg.description.strip())
+    if name:
+        e = because(own_transfer(leg, None), "The text says that it is between two accounts of yours in this bank.")
+        e["_pot"] = name
+    elif norm(leg.raw_type) in _TOPUP_TYPES and leg.amount > 0:
+        who = by.group(1).strip() if by else ""
+        if who and is_own(who, rules):
+            e = because(own_transfer(leg, learned_hint(leg, rules)), "It has your name.")
+        elif who:
+            e = entry("income", leg, account=leg.source, person=person_label(who, rules), ask=not is_company(who))
+        elif _OWN_TOPUP.search(leg.description):
+            e = because(own_transfer(leg, learned_hint(leg, rules)), "It is a top-up: money that you put here from another account.")
+    if not e:
+        return was
+    e.update(_auto=True, _instead=was)
+    return e
+
+
+READER = Reader("revolut", NAME, detect, parse, classify, paid_with=topup_card, pot=pot)

@@ -231,7 +231,7 @@ def test_a_file_of_savings_is_for_the_savings_account_if_there_is_one(c, api):  
     text = R_HEAD + "".join(r.replace(",Current,", ",Savings,") for r in (revolut("09-01", "To EUR Savings", "100", "100", kind="Transfer"), revolut("09-02", "Interest", "0.5", "100.5", kind="Interest")))
     main = R_HEAD + revolut("09-01", "To EUR Savings", "-100", "20", kind="Transfer")
     p = send(c, text)
-    assert the_file(p)["rows"] == 0 and all("only the main account" in i["reason"] for i in p["ignored"]) and not p["unassigned"]
+    assert (the_file(p)["account"], the_file(p)["rows"]) == ("Revolut - Savings", 2) and not p["unassigned"] and not p["ignored"]
     c.post("/api/import/clear")
     new(c, "Pot", bank="revolut", type="savings")
     p = send(c, text, main)
@@ -256,7 +256,7 @@ def identifiers(c, name):
 
 
 def test_a_topup_with_the_card_of_another_bank_is_set_up_from_the_web(c, api):  # noqa: F811
-    assert send(c, TOPUP)["entries"][0]["needs_input"]
+    assert send(c, TOPUP)["entries"][0]["from"] == "?"
     done = change(c, api, "ImaginBank", cards="2222, *3333", ibans=[IBAN.lower()])
     e = c.post("/api/import/preview").json["entries"][0]
     assert (e["from"], e["to"], e["needs_input"], e["notes"]) == ("ImaginBank", "Revolut", False, [])

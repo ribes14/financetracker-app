@@ -9,17 +9,17 @@ Mira en qué se va tu dinero cada mes con los extractos de tu banco, sin dársel
 <p>
   <img src="src/web/pictures/month.webp" width="230" alt="Un mes: lo gastado hasta hoy frente al mes anterior, y el gasto por categorías">
   <img src="src/web/pictures/year.webp" width="230" alt="Un año: lo ahorrado cada mes y a dónde fue el dinero">
-  <img src="src/web/pictures/import.webp" width="230" alt="Revisión de un extracto antes de guardarlo">
+  <img src="src/web/pictures/import.webp" width="230" alt="Lo que ves tras el primer extracto: tu dinero en cada cuenta">
 </p>
 
 *Todos los datos de las capturas son inventados.*
 
 ## Qué hace
 
-- **Lee los extractos en CSV de tus bancos**, varios a la vez. Lo ves todo antes de guardarlo.
+- **Lee los extractos en CSV de tus bancos**, varios a la vez. Añades el primero y ves tu dinero, sin revisarlo movimiento a movimiento.
 - **Empareja los traspasos entre tus propias cuentas**, para que no cuenten como gasto ni ingreso.
 - **No añade dos veces** lo que ya tenías, y puede deshacer una importación entera.
-- **Pregunta cuando duda**, y recuerda la respuesta si quieres. También puedes escribir tus reglas.
+- **Pone categoría a los comercios conocidos**, con una lista que va dentro de la app. Lo que tú elijas cuenta más, y puedes escribir tus reglas.
 - **Enseña** cada mes frente al anterior, el año, tu patrimonio y una previsión.
 
 ## Instalarla
@@ -46,7 +46,7 @@ Necesita Chrome, Edge o Firefox de 2023 o posterior, o iOS 16.4 o posterior. La 
 
 | | |
 |---|---|
-| Revolut, ImaginBank, Trade Republic | Los reconoce sin hacer nada |
+| Revolut, ImaginBank, Trade Republic | Los reconoce sin hacer nada. De Revolut, también los ahorros y los fondos, cada uno en su cuenta |
 | Cualquier otro que dé un CSV en euros | La primera vez le dices qué es cada columna, y lo recuerda |
 
 No lee PDF ni entiende otras monedas. Este proyecto no tiene relación con ningún banco.

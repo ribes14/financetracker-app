@@ -64,8 +64,11 @@ export async function person({ serving = {}, args = [], env = {}, host = 'localh
     },
     confirmImport: async () => {
       const p = me.page;
-      await p.until('the review', "document.querySelector('#upload-bank-btn')?.offsetParent && document.querySelectorAll('.imp-row').length > 0");
-      await p.until('the transfers are said to be of the person', `(() => { const b = [...document.querySelectorAll('[data-own][data-mine="1"]')].find(x => x.offsetParent && !x.disabled); if (b) b.click(); return !document.querySelector('[data-own]'); })()`, 60);
+      // The first statement goes in on its own if the app has nothing to ask
+      const saved = "/Imported \\d+ movements/.test(document.querySelector('#toast').textContent)";
+      await p.until('the review, or the end', `${saved} || (document.querySelector('#upload-bank-btn')?.offsetParent && document.querySelectorAll('.imp-row').length > 0)`);
+      if (await p.run(saved)) return;
+      await p.until('the transfers are said to be of the person', `(() => { const b = [...document.querySelectorAll('[data-own][data-mine="1"]')].find(x => x.offsetParent && !x.disabled); if (b) b.click(); return !document.querySelector('[data-own][data-mine="1"]'); })()`, 60);
       await p.until('every doubt is answered', `(() => { const b = [...document.querySelectorAll('[data-act="answer"][data-kind="income"]')].find(x => !x.classList.contains('on')); if (b) b.click(); return !b; })()`);
       await p.until('every transfer has two sides', `(() => { const c = [...document.querySelectorAll('.q-card')].find(x => x.querySelector('[data-act="side"]') && !x.querySelector('[data-act="side"].on')); if (c) (c.querySelector('[data-account="ImaginBank"]') || c.querySelector('[data-act="side"]')).click(); return !c; })()`, 60);
       await p.until('it can be saved', "!document.querySelector('#upload-bank-btn').disabled", 20);

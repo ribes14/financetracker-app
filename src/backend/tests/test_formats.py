@@ -238,8 +238,8 @@ def test_own_names_ibans_remembered_answers_and_money_back(c, api, tmp_path):  #
             "16/03/2026;Bizum recibido;7,00\n17/03/2026;Aportacion plan;-9,00\n")
     p = first(c, text)
     e = {x["amount"]: x for x in p["entries"]}
-    assert (e[50.0]["kind"], e[50.0]["to"]) == ("transfer", "MyInvestor") and (e[70.0]["kind"], e[70.0]["needs_input"]) == ("transfer", True)
-    assert e[5.0]["kind"] == "income" and not e[5.0]["needs_input"] and e[7.0]["ask"] and e[7.0]["needs_input"]
+    assert (e[50.0]["kind"], e[50.0]["to"]) == ("transfer", "MyInvestor") and (e[70.0]["kind"], e[70.0]["from"], e[70.0]["needs_input"]) == ("transfer", "?", False)
+    assert e[5.0]["kind"] == "income" and not e[5.0]["needs_input"] and e[7.0]["ask"] and not e[7.0]["needs_input"]
     save(c, p, overrides={e[70.0]["id"]: {"from": "Revolut"}, e[7.0]["id"]: {"kind": "refund", "category": "Entertainment"},
                           e[9.0]["id"]: {"kind": "transfer", "from": "My bank", "to": "MyInvestor", "remember": True}})
     assert send(c, text)["summary"]["new"] == 0

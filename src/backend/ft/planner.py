@@ -5,17 +5,17 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Dict, List, Tuple
 
-from .accounts import Accounts, File, by_name_of_bank, place
+from .accounts import SET_ASIDE, Account, Accounts, File, apart, by_name_of_bank, label_key, place
 from .categories import enrich, original_description, shop_types
 from .classify import build_entries
 from .layouts import Formats, look
-from .own import complete, questions, who
+from .own import ELSEWHERE, complete, questions, who
 from .lines import links, read_lines, separate_trades
 from .readers import READERS, find_reader, is_newest_first
 from .table import NotReadable, refuse_other_files
 from .trades import attach_gains, loss_category, merge_trades
 from .typed import Typed, describe
-from .util import decode_bytes
+from .util import decode_bytes, norm
 
 
 def _d(iso):
@@ -92,13 +92,15 @@ def mark_as_without_rules(entries: List[dict], existing: dict, typed: Typed = No
     left = [e for e in entries if e["status"] == "new" and e.get("_instead")]
     if not left:
         return
+    left += [dict(e, _instead=e["_instead"]["_instead"], _of=e) for e in left if e["_instead"].get("_instead")]        # your rule, over what the reader works out on its own
     taken = {e["_stored"] for e in entries if e.get("_stored")}
     free = typed.others(existing) if typed else existing
     free = {s: [r for r in rows if not r.get("id") or r["id"] not in taken] if s in ("incomes", "expenses", "transfers") else rows for s, rows in free.items()}
     before = [dict(e["_instead"], why=e["why"]) for e in left]
     mark_duplicates(before, free)
     for e, b in zip(left, before):
-        if b["status"] == "duplicate":
+        e = e.get("_of", e)
+        if b["status"] == "duplicate" and e["status"] == "new":
             e.clear()
             e.update(b)
 
@@ -288,6 +290,9 @@ def balance_check(plan, existing, starts) -> List[dict]:
             older = sum(effect.get(name, 0) for day, effect in effects if day < start["from"])
             r["projected"] = round(r["projected"] - after - older, 2)
             r["diff"] = round(r["projected"] - r["bank_balance"], 2)
+    for p in plan.get("pots", []):                  # savings without a statement: how much there is can only be said by the user
+        if starts.get(p["account"], False) is None:
+            spans[p["account"]] += [p["from"], p["to"]]
     out = []
     for name, days in spans.items():
         start = starts.get(name, False)
@@ -349,6 +354,7 @@ def _file_info(f: File, managed) -> dict:
     info = {"file": f.name, "bank": f.account or f.reader.name, "rows": len(f.legs), "ignored": len(f.statement.ignored), "from": first, "to": last}
     if managed:
         info.update({"account": f.account, "format": f.reader.key, "how": f.how, "iban": f.statement.iban[-4:], **({"layout": f.layout} if f.layout else {}),
+                     **({"of": f.of, "product": f.statement.product} if f.of else {}),
                      "options": [{"id": a.id, "account": a.name, "archived": a.archived} for a in f.options]})
         if f.statement.notes:
             info["notes"] = f.statement.notes
@@ -374,9 +380,62 @@ def _read(name, raw, formats) -> File:
     return File(name, found.reader, found.reader.parse("", name), layout=found.layout) if found else None
 
 
+def _aside(accounts: Accounts, readers, existing):
+    """(entry) -> the other account of the same bank, for what the bank moves between its own (classify.build_entries)."""
+    before = {}                                     # what you have already says which one it was, even if it has another name now
+    for t in existing.get("transfers", []):
+        for mine, other in ((t.get("from"), t.get("to")), (t.get("to"), t.get("from"))):
+            if mine and other:
+                before[(mine, original_description(t.get("transaction")))] = other
+
+    def find(e):
+        leg = e["_legs"][0]
+        if leg.extra.get("product"):                # savings move money with the main account
+            return accounts.main_of(readers[leg.bank]) if e["to_conf"] != "hint" and e["from_conf"] != "hint" else None
+        if not e.get("_pot"):
+            return None
+        known = accounts.get(before.get((leg.source, leg.description)))
+        if known and not known.archived and known.type not in ("checking", "cash"):
+            return known.name
+        mine, side = ("from", "to") if leg.amount < 0 else ("to", "from")           # its own statement came before, with another name
+        there = {t[side] for t in existing.get("transfers", []) if t.get(side) and t.get(mine) in ("", None, leg.source) and abs(t["amount"] - e["amount"]) < 0.005
+                 and abs((_d(t["date"]) - _d(e["date"])).days) <= 1 and (accounts.get(t[side]) or Account("")).type in SET_ASIDE and accounts.get(t[side]).reads(readers[leg.bank])}
+        if len(there) == 1:
+            accounts.same.setdefault((leg.bank, label_key(e["_pot"])), *there)
+        return accounts.aside(readers[leg.bank], leg.source, e["_pot"])
+    return find
+
+
+def _leave_open(entries) -> None:
+    """A transfer of yours whose other bank is not here: it waits for it, and nobody has to say anything now (own.ELSEWHERE)."""
+    for e in entries:
+        if e["status"] == "new" and e["kind"] == "transfer" and not e.get("trade") and bool(e["from"]) != bool(e["to"]) and not e.get("same_as"):
+            e["to" if e["from"] else "from"] = ELSEWHERE
+            e.update(conf="open", needs_input=False, notes=[n for n in e["notes"] if not n.startswith("pick the ")])
+
+
 def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: dict = None,
                seen_lines=None, accounts: Accounts = None, known_rows=None, chosen: dict = None,
                formats: Formats = None, said: dict = None) -> dict:
+    """See _build. Somebody who has not said their name has it worked out: the same money that leaves one of their banks and reaches another is a transfer
+    of theirs, unless they say no. Those are in plan["joined"], like the ones of plan["own"], and nobody has to answer."""
+    said, known = said or {}, accounts and accounts.known
+    make = lambda said: _build(files, rules, existing, ledger, seen_lines, accounts and Accounts(known), known_rows, chosen, formats, said)
+    plan = make(said)
+    joined = [] if rules.get("own_names") else plan.get("own", [])
+    if not joined:
+        return plan
+    plan = make(dict(said, own=[*said.get("own", ()), *(i for q in joined for p in q["pairs"] for i in p["ids"])]))
+    names = {norm(n) for q in joined for n in q["names"]}
+    plan["joined"] = joined
+    if names and "who" in plan:
+        del plan["who"]                             # one of them is the user
+    return plan
+
+
+def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: dict = None,
+           seen_lines=None, accounts: Accounts = None, known_rows=None, chosen: dict = None,
+           formats: Formats = None, said: dict = None) -> dict:
     """`seen_lines` (Storage.seen_lines) is only given by a storage that keeps the lines of the statements. Then the plan
     also has a private part, plan["statement"] (see ft/lines.py), that must never leave the server.
     `accounts` is only given by a storage that knows the bank of each one. Then a file can be of any of them, and the ones
@@ -409,6 +468,7 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
             new = _unknown(name, raw, formats)
             (errors if "error" in new else untaught).append(new)
     if managed:
+        found = apart(found)
         place(found, accounts, rules.get("own_ibans", {}), existing, known_rows, chosen)
     else:
         for f in found:
@@ -429,7 +489,14 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
         lines = read_lines(legs, placed)
         known, tied = seen_lines(lines)
         pending = separate_trades(legs, lines, known, ledger or {})
-    entries = build_entries(legs, rules, readers, said.get("own", ()))
+    entries = build_entries(legs, rules, readers, said.get("own", ()), aside=_aside(accounts, readers, existing) if managed else None)
+    pots = {}
+    for e in entries if managed else ():            # savings that the main account talks about, whose statement may not be here
+        for name in {e["from"], e["to"]} - {None}:
+            account = accounts.get(name)
+            if e["kind"] == "transfer" and account and account.type in SET_ASIDE and name not in {leg.source for leg in legs}:
+                pots.setdefault(name, []).append(e["date"][:10])
+    needed += [accounts.spec(name) for name in pots if name not in {n["account"] for n in needed}]
     seen = {l.extra["trade"]["id"]: l.extra["trade"] for l in legs if l.extra.get("trade")}
     entries, positions = attach_gains(entries, merge_trades(ledger or {}, seen), loss_category(existing.get("categories", [])))
     if seen_lines:
@@ -458,7 +525,9 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
     old = dict(existing, transfers=[t for t in existing.get("transfers", []) if t.get("id") not in tied]) if seen_lines else existing
     repairs = replaced + find_repairs([e for e in entries if not e.get("_sure")], old)
     types = dict(rules.get("_shop_types", {}), **shop_types(legs))
-    enrich(entries, existing, rules.get("_learned_people", {}), types)
+    enrich(entries, existing, rules.get("_learned_people", {}), types, sure=not managed)
+    if managed:
+        _leave_open(entries)
     if seen_lines:
         ask_about_doubts(entries, where, lines, known, tied, existing)
     invested = _invested([(leg.wallet, leg.extra["trade"]) for leg in legs if leg.extra.get("trade")], positions)
@@ -480,7 +549,7 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
     statement = None
     if seen_lines:
         hashes = {name: hashlib.sha256(raw).hexdigest() for name, raw in files}
-        statement = {"files": [{**{k: f[k] for k in ("file", "bank", "from", "to", "format") if k in f}, "sha256": hashes[f["file"]]} for f in placed],
+        statement = {"files": [{**{k: f[k] for k in ("file", "bank", "from", "to", "format") if k in f}, "sha256": hashes[f.get("of", f["file"])]} for f in placed],
                      "lines": lines, "trades": pending, "entries": {}}
         for e, mine in zip(entries, where):
             statement["entries"].setdefault(e["id"], []).append(
@@ -496,6 +565,8 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
         e.pop("_name", None)
         e.pop("_instead", None)
         e.pop("_against", None)
+        e.pop("_auto", None)
+        e.pop("_pot", None)
         if not managed:
             e.pop("why", None)
     entries.sort(key=lambda x: x["date"], reverse=True)
@@ -512,6 +583,7 @@ def build_plan(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledg
         **({"unassigned": unassigned, "needed": needed} if managed else {}),
         **({"unknown": untaught} if formats is not None else {}),
         **({"foreign": dict(foreign)} if foreign else {}),
+        **({"pots": [{"account": name, "from": min(days), "to": max(days)} for name, days in pots.items()]} if pots else {}),
         **{k: v for k, v in asked.items() if v},
         "summary": {
             "total": len(entries), "new": len(new),

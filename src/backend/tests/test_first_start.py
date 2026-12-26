@@ -77,9 +77,8 @@ def test_the_transfers_between_four_banks_are_neither_spending_nor_income(c, nam
     if name:
         assert "own" not in p and "who" not in p
     else:
-        q, = p["own"]                       # one question for the three, and not one about Sam
+        q, = p["joined"]                    # the three together, and nothing about Sam. Nobody has to answer
         assert {n.lower() for n in q["names"]} == {"jane doe"} and len(q["pairs"]) == 3
-        p = say(c, q)
         assert "own" not in p and "who" not in p
     commit(c, p)
     assert moves(c) == EVERYTHING and totals(c) == (SPENT, EARNED)
@@ -90,18 +89,17 @@ def test_the_transfers_between_four_banks_are_neither_spending_nor_income(c, nam
 
 def test_no_means_that_they_are_what_they_were_and_it_is_not_asked_again(c):
     p = teach(c, send(c, *ALL))
-    p = say(c, p["own"][0], mine=False)
-    assert "own" not in p and ME not in [n.upper() for n in p.get("who", [])]
+    p = say(c, p["joined"][0], mine=False)
+    assert "own" not in p and "joined" not in p and ME not in [n.upper() for n in p.get("who", [])]
     commit(c, p)
     assert moves(c) == [] and totals(c) == (SPENT + 800, EARNED + 800)
 
 
-def test_without_any_name_each_pair_is_asked_on_its_own(c):
+def test_without_any_name_each_pair_is_joined_on_its_own(c):
     out, back = I_HEAD + "TRASPASO;03/03/2026;-300,00EUR;0,00EUR\n", TAUGHT.replace("TRANSFERENCIA DE JANE DOE;100,00;105,00", "TRANSFERENCIA;300,00;305,00").replace("-5,00;100,00", "-5,00;300,00").replace("10/03", "04/03")
     p = teach(c, send(c, out.replace("TRASPASO", "TRANSF. EMITIDA"), back))
-    q, = p["own"]
+    q, = p["joined"]
     assert q["names"] == [] and (q["pairs"][0]["from"], q["pairs"][0]["to"]) == ("ImaginBank", "My bank")
-    p = say(c, q)
     commit(c, p)
     assert moves(c) == [("ImaginBank", "My bank", 300.0)] and c.get("/api/rules").json["you"]["names"] == []
 
@@ -146,9 +144,8 @@ def test_a_transfer_to_a_bank_that_is_not_here_waits_for_it(c):
     post(c, "rules/you", names=["Jane Doe"])
     p = send(c, REVOLUT)
     e, = [e for e in p["entries"] if e["kind"] == "transfer"]
-    assert e["needs_input"] and e["from"] is None
-    commit(c, p, 400)
-    done = commit(c, p, **{e["id"]: {"from": "?"}})
+    assert not e["needs_input"] and e["from"] == "?"
+    done = commit(c, p)
     assert moves(c) == [("", "Revolut", 300.0)] and totals(c) == (30, 0) and c.get("/api/status").json.get("open_transfers", 0) == 1
     assert send(c, REVOLUT)["summary"]["new"] == 0
 
@@ -191,8 +188,7 @@ def test_what_was_saved_as_spending_becomes_the_transfer_when_the_other_bank_arr
     commit(c, p)
     assert totals(c)[0] == 330
     p = send(c, TR.replace("400.00", "300.00").replace("03-07", "03-05"))
-    q, = p["own"]
-    p = say(c, q)
+    assert len(p["joined"]) == 1
     commit(c, p, balances={"Trade Republic": None})
     assert moves(c) == [("Revolut", "Trade Republic", 300.0)] and totals(c) == (45, 0)
 

@@ -3,10 +3,21 @@
 //     node src/backend/tests/device/pictures.mjs [folder, src/web/pictures by default]
 //
 // They are kept in git: they are not made again when the site is built, because each computer draws the letters its own way.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, sleep } from './chrome.mjs';
-import { FIRST, person } from './person.mjs';
+import { person } from './person.mjs';
+
+const EXAMPLE = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-B', '-c', `
+import json, os, tempfile
+from datetime import date
+from ft.example import statements
+folder, out = tempfile.mkdtemp(), []
+for name, text in statements(date.today()):
+    out.append(os.path.join(folder, name))
+    open(out[-1], "w").write(text)
+print(json.dumps(out))`], { cwd: join(HERE, '../..') }).toString());
 
 const out = process.argv[2] || join(HERE, '../../../web/pictures');
 mkdirSync(out, { recursive: true });
@@ -18,14 +29,13 @@ try {
   await p.size(390, 844);
   await me.enter();
   await p.run("document.documentElement.dataset.theme === 'light' || toggleTheme()");
-  // The review of an import first, because the example is only for who has nothing
+  // What the first import says, before the example, that is only for who has nothing
   await quiet();
   await p.run("location.hash = '#upload'");
-  await p.attach('#bank-csv-file', me.paths.slice(0, FIRST.length));
-  await p.until('the review', "document.querySelectorAll('.imp-row').length > 0");
+  await p.attach('#bank-csv-file', EXAMPLE);
+  await p.until('the summary', "document.querySelector('.summary-have')?.offsetParent", 90);
   await sleep(500);
   await save('import');
-  await p.run("fetch('/api/import/clear', { method: 'POST' })");
   await me.page.run("device.ask('erase')");
   await me.enter();
   await quiet();

@@ -159,7 +159,7 @@ def upload(client, **extra):
 
 def answers(plan):
     """Money from other people is plain income in these tests."""
-    return {e["id"]: {"kind": "income"} for e in plan["entries"] if e.get("ask") and e["needs_input"]}
+    return {e["id"]: {"kind": "income"} for e in plan["entries"] if e.get("ask") and e["status"] == "new"}
 
 
 def test_preview_does_not_write_to_notion(api):
@@ -186,8 +186,10 @@ def test_unresolved_transfer_blocks_commit_before_anything_is_pushed(api, tmp_pa
     (tmp_path / "rules.json").write_text(json.dumps(rules))
     c = api.app.test_client()
     plan = upload(c).json
-    assert plan["summary"]["needs_input"] >= 1
-    r = c.post("/api/import/commit", json={"batch_id": plan["batch_id"], "overrides": answers(plan)})
+    waiting = [e["id"] for e in plan["entries"] if e["status"] == "new" and e["kind"] == "transfer" and ("?" in (e["from"], e["to"]) or e["needs_input"])]
+    assert waiting and (plan["summary"]["needs_input"] >= 1) != api.store.can_manage         # the database lets them wait for the other bank
+    wrong = {i: {"from": "Revolut", "to": "Revolut"} for i in waiting} if api.store.can_manage else {}
+    r = c.post("/api/import/commit", json={"batch_id": plan["batch_id"], "overrides": {**answers(plan), **wrong}})
     assert r.status_code == 400 and r.json["problems"] and api.notion.created == []
     # user picks the destination -> commit works
     overrides = {p["id"]: {"to": "MyInvestor", "from": "Revolut", "remember": True} for p in r.json["problems"]}

@@ -206,7 +206,8 @@ def test_import_and_undo_copy_first_or_do_nothing(api, tmp_path):  # noqa: F811
     api.make_backup = real
     assert c.post("/api/history/undo", json={"id": done["action_id"]}).status_code == 200
     copy = next(n for n in backup.list_backups(str(tmp_path)) if "_undo" in n)
-    assert len(restored(api, tmp_path, copy, tmp_path / "out2").history()[0]["steps"]) == done["pushed"]
+    saved = restored(api, tmp_path, copy, tmp_path / "out2").history()
+    assert len(next(a for a in saved if a["type"] == "import")["steps"]) == done["pushed"]
 
 
 def test_unstage_needs_a_copy_too(api, tmp_path):  # noqa: F811
@@ -276,7 +277,8 @@ def test_simulated_import_says_exactly_what_the_real_one_does(api, tmp_path):  #
 
 def test_simulated_import_with_problems_and_remembered_answers(api, tmp_path):  # noqa: F811
     c, body = ready_import(api, tmp_path)
-    r = simulate(api, tmp_path, c, "/api/import/commit", dict(body, overrides={}))
+    wrong = {i: {"kind": "transfer", "from": "Nowhere", "to": "Nowhere"} for i in body["overrides"]} if api.store.can_manage else {}         # the database asks for no answer
+    r = simulate(api, tmp_path, c, "/api/import/commit", dict(body, overrides=wrong))
     assert r.status_code == 400 and r.json["problems"]
     for o in body["overrides"].values():
         o["remember"] = True

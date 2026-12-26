@@ -53,7 +53,7 @@ def test_the_banks_become_accounts_and_can_be_changed(c):
 def test_the_first_categories_are_only_for_who_has_none(c):
     post(c, "setup", step="categories")
     first = data(c)
-    assert len(first["groups"]) == 6 and "Groceries" in [x["category"] for x in first["categories"]]
+    assert len(first["groups"]) == 7 and "Groceries" in [x["category"] for x in first["categories"]]
     post(c, "setup", step="categories")
     assert len(data(c)["categories"]) == len(first["categories"])
 
@@ -91,7 +91,7 @@ def test_the_example_is_shown_changed_and_deleted_without_touching_the_real_data
     assert d["setup"] == {"example": True}
     months = {r["date"][:7] for k in ("incomes", "expenses") for r in d[k]}
     assert len(months) == example.MONTHS and max(months) == f"{datetime.now():%Y-%m}"
-    assert len(d["accounts"]) == 4 and all(a["balance"] > 0 for a in d["accounts"]) and len(d["groups"]) == 6
+    assert len(d["accounts"]) == 4 and all(a["balance"] > 0 for a in d["accounts"]) and len(d["groups"]) == 7
     assert all(t["from"] and t["to"] for t in d["transfers"]) and len(c.get("/api/portfolio").json["positions"]) == 2
     assert c.get("/api/settings").json["budgets"]["Groceries"] > 0
     assert not any("Example" in (r.get("expense") or r.get("income")) for k in ("incomes", "expenses") for r in d[k])      # no transfer counts as spending
@@ -167,7 +167,7 @@ def test_the_example_works_any_day_of_the_year(tmp_path, day):
 
 # ------------------------------------------------------------------ hundreds of payments without a category
 def test_all_the_payments_of_a_shop_are_sorted_at_once_and_it_can_be_undone(c):
-    commit(c, send(c, IMAGIN))
+    commit(c, send(c, IMAGIN.replace("SUPERMERCADO", "XYZ 21")))      # a shop that the app does not know
     post(c, "setup", step="categories")
     loose = [e["id"] for e in data(c)["expenses"]]
     to = next(x["id"] for x in data(c)["categories"] if x["category"] == "Groceries")

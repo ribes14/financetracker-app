@@ -12,7 +12,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from .categories import original_description
-from .readers.base import because, own_transfer
+from .readers.base import because, is_company, own_transfer
 from .util import minor, norm
 
 ELSEWHERE = "?"             # what the review says for "the other bank is not here yet"
@@ -166,6 +166,6 @@ def who(entries, rules, said) -> list:
     times = {}
     for e in entries:
         name = _named(e) if e["status"] == "new" and _may_be(e) else ""
-        if name and norm(name) not in known:
+        if name and norm(name) not in known and not is_company(name):
             times.setdefault(norm(name), [name, 0])[1] += 1
     return [name for name, _ in sorted(times.values(), key=lambda t: -t[1])][:6]

@@ -78,8 +78,8 @@ function drawDeck(from = '') {
 }
 
 /** The other spending of the same shop in the pile. What the bank writes after a number is that day's branch or receipt. */
-const shopOf = (i) => { const n = plainText(readable(i.text).name).replace(/[\d*#].*$/, '').trim(); return i.income || i.amount > 0 || usesNotion() || n.length < 3 || /^(bizum|transf|to |from |a |de |fee|tax)/.test(n) ? '' : n; };
-const alikeIn = (i) => { const shop = shopOf(i); return shop ? deck.list.filter(x => x !== i && shopOf(x) === shop) : []; };
+const shopOf = (i) => { const n = plainText(readable(i.text).name).replace(/[\d*#].*$/, '').trim(); if (i.income) return usesNotion() ? '' : plainText(i.text); return i.amount > 0 || usesNotion() || n.length < 3 || /^(bizum|transf|to |from |a |de |fee|tax)/.test(n) ? '' : n; };
+const alikeIn = (i) => { const shop = shopOf(i); return shop ? deck.list.filter(x => x !== i && Boolean(x.income) === Boolean(i.income) && shopOf(x) === shop) : []; };
 
 function pileRow(i) {
   const { name } = readable(i.text);
@@ -93,7 +93,7 @@ function cardFace(i) {
   const body = !i.income
     ? `${alikeIn(i).length ? `<label class="remember deck-alike"><input type="checkbox" id="deck-alike" checked> Also the other ${alikeIn(i).length} of ${escapeHtml(name)}</label>` : ''}${pick('What was it?')}<input type="text" id="deck-note" class="search" maxlength="80" placeholder="Add a note first, if you like" aria-label="Note">`
     : deck.choosing ? `${pick('Which spending does it take off?')}<button type="button" class="text-btn" data-back>Back</button>`
-      : `${i.hint ? `<p class="deck-ask">Could be ${escapeHtml(i.hint)}.</p>` : ''}<div class="q-buttons"><button type="button" class="q-btn" data-refund>${i.shop ? 'It is a refund' : 'They paid me back'}</button>
+      : `${alikeIn(i).length ? `<label class="remember deck-alike"><input type="checkbox" id="deck-alike"${/^bizum|^transf/i.test(i.text) && !/ (?:de|from) /i.test(i.text) ? '' : ' checked'}> Also the other ${alikeIn(i).length} like it</label>` : ''}${i.hint ? `<p class="deck-ask">Could be ${escapeHtml(i.hint)}.</p>` : ''}<div class="q-buttons"><button type="button" class="q-btn" data-refund>${i.shop ? 'It is a refund' : 'They paid me back'}</button>
         <button type="button" class="q-btn" data-income>It is income</button></div>`;
   return `<article class="deck-card">
     <p class="deck-when">${escapeHtml([dayName(i.date, true), i.account].filter(Boolean).join(' · '))}</p>
@@ -122,8 +122,9 @@ function settle(url, body, text, more = []) {
   drawDeck('next');
   deck.queue = deck.queue.then(async () => {
     try {
-      const r = await postJson(url, body);
-      showToast(text, r.action_id);
+      let r;
+      for (const b of [].concat(body)) r = await postJson(url, b);
+      showToast(text, Array.isArray(body) && body.length > 1 ? undefined : r.action_id);      // undoing only the last one would be a surprise: each one is in the history
     } catch (err) {
       if (deck.list) { deck.list.unshift(item, ...more); deck.done = Math.max(0, deck.done - 1 - more.length); deck.choosing = false; }
       showToast(`Not saved: ${err.message}`);
@@ -137,11 +138,13 @@ function settle(url, body, text, more = []) {
 el('deck').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'), top = deck.list && deck.list[0];
   if (!b || !top) return;
-  if ('refund' in b.dataset) { deck.choosing = true; drawDeck('side'); }
-  else if ('back' in b.dataset) { deck.choosing = false; drawDeck('side'); }
+  const together = () => (deck.same || (el('deck-alike') && el('deck-alike').checked) ? alikeIn(top) : []);
+  const decide = (more) => { const same = together(); deck.same = false; return [[top, ...same].map(i => ({ id: i.id, ...more })), same]; };
+  if ('refund' in b.dataset) { deck.same = Boolean(el('deck-alike') && el('deck-alike').checked); deck.choosing = true; drawDeck('side'); }
+  else if ('back' in b.dataset) { deck.same = false; deck.choosing = false; drawDeck('side'); }
   else if ('later' in b.dataset) { deck.list.push(deck.list.shift()); drawDeck('next'); }
-  else if ('income' in b.dataset) settle('/api/cleanup/decide', { id: top.id, decision: 'income' }, 'Kept as income');
-  else if (b.dataset.pick && top.income) settle('/api/cleanup/decide', { id: top.id, decision: 'refund', category: b.dataset.pick }, `Money back in ${b.dataset.pick}`);
+  else if ('income' in b.dataset) { const [bodies, same] = decide({ decision: 'income' }); settle('/api/cleanup/decide', bodies, same.length ? `${bodies.length} kept as income` : 'Kept as income', same); }
+  else if (b.dataset.pick && top.income) { const [bodies, same] = decide({ decision: 'refund', category: b.dataset.pick }); settle('/api/cleanup/decide', bodies, `${same.length ? `${bodies.length} as money` : 'Money'} back in ${b.dataset.pick}`, same); }
   else if (b.dataset.pick) {
     const note = el('deck-note').value.trim(), same = el('deck-alike') && el('deck-alike').checked ? alikeIn(top) : [];
     if (same.length && !note) {

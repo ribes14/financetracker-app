@@ -41,10 +41,11 @@ def test_the_first_statement_of_each_bank_from_beginning_to_end(new, tmp_path, b
     assert accounts(new) == set()
     p = send(c, STATEMENTS[bank])
     assert not p["errors"] and [f["bank"] for f in p["files"]] == [bank]
-    own = {bank, "Trade Republic - Wallet"} if bank == "Trade Republic" else {bank}
+    own = {bank, "Trade Republic - Wallet"} if bank == "Trade Republic" else {bank, "Revolut - Liquidez (X)"} if bank == "Revolut" else {bank}
     # no account that is not in the statement, and nobody is taken for the owner
-    assert {e[k] for e in p["entries"] for k in ("account", "from", "to")} - {None} == own
-    asked = [e for e in p["entries"] if e["kind"] == "transfer" and e["needs_input"]]
+    assert {e[k] for e in p["entries"] for k in ("account", "from", "to")} - {None, "?"} == own
+    assert p["summary"]["needs_input"] == 0                         # nobody has to answer anything
+    asked = [e for e in p["entries"] if e["kind"] == "transfer" and "?" in (e["from"], e["to"])]
     assert [e["description"] for e in asked] == (["Recarga de *1111"] if bank == "Revolut" else [])
     assert not [e for e in p["entries"] if "Jane" in e["description"] and e["kind"] == "transfer"]
 

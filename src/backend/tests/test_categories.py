@@ -131,8 +131,10 @@ def test_payback_needs_an_answer_and_a_category_and_can_be_remembered(client, tm
     api, c = client
     p = preview(c, R_HEAD + PAT)
     eid = p["entries"][0]["id"]
-    assert commit(c, p).status_code == 400
-    assert commit(c, p, {eid: {"kind": "refund"}}).status_code == 400 and api.notion.created == []
+    if not api.store.can_manage:                    # the database takes it as income until you say something else
+        assert commit(c, p).status_code == 400
+        assert commit(c, p, {eid: {"kind": "refund"}}).status_code == 400
+    assert api.notion.created == []
     assert commit(c, p, {eid: {"kind": "refund", "category": "Leisure", "remember": True}}).status_code == 200
     assert api.notion.created[0][1]["Amount"]["number"] == -12.5
     assert api.store.rules()["_learned_people"] == {"patpartner": "refund"}

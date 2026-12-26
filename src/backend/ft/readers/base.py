@@ -23,7 +23,7 @@ class Statement:
     iban: str = ""                  # of the account of the file, if the file says it
     product: str = ""               # what the bank calls the account ("Savings"), if it is not the main one
     main: bool = False              # the file says that it is of the main account. False = it is not, or the bank does not say
-    other: Optional["Statement"] = None                 # the same file read as an account that is not the main one, if it only has that
+    parts: List["Statement"] = field(default_factory=list)      # the other accounts of the bank that are in the same file (savings, a fund), each with its `product`
     foreign: dict = field(default_factory=dict)         # {currency: rows left out because they are not in euros}
     notes: List[str] = field(default_factory=list)      # what the user should know about how it was read
 
@@ -50,6 +50,7 @@ class Reader:
     trades: bool = False                                # buys and sells: its account needs an investment account next to it
     paid_with: Callable[[str], Optional[str]] = lambda text: None       # last four digits of your card in the text of a top-up, if it has them
     newest_first: bool = False                          # order of the rows of a same day in the file
+    pot: Optional[Callable[[Leg], Optional[str]]] = None            # name of another account of the same bank that the row moves money with, if it says it
     owns: Callable[[str], bool] = lambda text: True     # `detect` says that it is its file: are the columns where `parse` looks for them?
 
 
@@ -128,6 +129,14 @@ def because(e: dict, why: str) -> dict:
 def is_own(name: str, rules) -> bool:
     n = norm(name)
     return bool(n) and any(norm(o) == n for o in rules.get("own_names", []))
+
+
+_COMPANY = re.compile(r"[\s,.](?:s\.?\s?l\.?\s?u?|s\.?\s?a\.?(?:\s?u\.?)?|s\.?\s?coop|gmbh|ag|ltd|limited|inc|llc|llp|plc|b\.?v|n\.?v|s\.?r\.?l|s\.?a\.?s|sarl|oy|corp(?:oration)?|company|ayuntamiento|universidad)\.?$", re.I)
+
+
+def is_company(name: str) -> bool:
+    """'ACME SL', 'Example Ltd.': what it pays is not a friend giving you your share."""
+    return bool(_COMPANY.search((name or "").strip()))
 
 
 def person_label(name: str, rules) -> str:

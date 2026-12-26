@@ -17,8 +17,9 @@ def _day(iso: str) -> datetime:
     return datetime.strptime(iso[:10], "%Y-%m-%d")
 
 
-def classify_legs(legs: List[Leg], rules: dict, readers: dict = READERS) -> List[dict]:
-    entries = [e for leg in legs for e in apply(leg, readers[leg.bank].classify(leg, rules), rules.get("_rules"))]
+def classify_legs(legs: List[Leg], rules: dict, readers: dict = READERS, auto=False) -> List[dict]:
+    read = lambda leg: [e["_instead"] if e.get("_auto") and not auto else e for e in readers[leg.bank].classify(leg, rules)]
+    entries = [e for leg in legs for e in apply(leg, read(leg), rules.get("_rules"))]
     with_savings = {leg.bank for leg in legs if leg.extra.get("product")}
     for e in entries:           # 'To EUR Savings' looks like a person, until the statement of the savings comes with it
         if e["person"] and e["_legs"][0].bank in with_savings:
@@ -136,6 +137,18 @@ def finalize(entries: List[dict]) -> List[dict]:
     return entries
 
 
-def build_entries(legs: List[Leg], rules: dict, readers: dict = READERS, own=()) -> List[dict]:
-    """`own`: ids of the entries that the user said that are between their accounts."""
-    return finalize(pair_transfers(as_said(classify_legs(legs, rules, readers), own), rules))
+def _inside(entries, aside) -> List[dict]:
+    """Money between two accounts of the same bank. `aside`: (entry) -> name of the other one, or None."""
+    for e in entries:
+        side = "to" if e.get("_dir") == "out" else "from"
+        other = e["kind"] == "transfer" and not e["_internal_only"] and e[side + "_conf"] != "certain" and aside(e)
+        if other and other != e["_legs"][0].source:
+            e.update({side: other, side + "_conf": "certain"})
+    return entries
+
+
+def build_entries(legs: List[Leg], rules: dict, readers: dict = READERS, own=(), aside=None) -> List[dict]:
+    """`own`: ids of the entries that the user said that are between their accounts. `aside`: see _inside. Only for a storage that can have an account
+    for each thing of a bank; without it, what a reader marks as `_auto` is left out."""
+    entries = as_said(classify_legs(legs, rules, readers, auto=aside is not None), own)
+    return finalize(pair_transfers(_inside(entries, aside) if aside else entries, rules))

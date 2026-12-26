@@ -644,6 +644,13 @@ body:not([data-storage="notion"]) [data-only="notion"], body:not([data-storage="
 .start-facts-list span { font-size: 15px; }
 .start-facts-list small { display: block; font-size: 13px; color: var(--text-muted); }
 .own-moves { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.import-review.is-one-question > :not(#import-who-box):not(:has(#upload-bank-btn)) { display: none !important; }
+.import-review.is-direct > * { display: none !important; }
+.summary-have { margin-top: 14px; }
+.summary-have span { display: block; font-size: 14px; color: var(--text-muted); }
+.summary-have strong { font-size: 38px; line-height: 1.15; letter-spacing: -.04em; }
+.own-moves.summary-accounts { margin-top: 8px; padding: 0; list-style: none; }
+.summary-accounts li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
 .q-buttons.is-many { display: flex; flex-wrap: wrap; }
 .q-buttons.is-many .q-btn { flex: 1 1 auto; padding-inline: 14px; }
 .switch-row strong { display: block; font-weight: 600; }

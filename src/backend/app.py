@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
 import shutil
 
-from ft.accounts import Accounts, by_name_of_bank
+from ft.accounts import SET_ASIDE, Accounts, by_name_of_bank
 from ft import layouts
 from ft.attempts import Attempts, client_address, read_proxies
 from ft.backup import FOLDER as BACKUP_FOLDER, BackupError, make_backup
@@ -24,13 +24,14 @@ from ft.cells import clean_link, parse_amount, parse_date
 from ft.readers import READERS, find_reader
 from ft.planner import balance_check, build_plan
 from ft.rules_file import MAX_DAYS
-from ft.categories import Memory, with_note
+from ft.categories import Memory, original_description, with_note
 from ft import forms, groups
 from ft.own import ELSEWHERE
 from ft.cleanup import candidates, is_shop
 from ft import example
 from ft.export import pack
 from ft.journal import blocked_by, changes, public, reviewed_ids
+from ft.shops import guess
 from ft.storage import HalfDone, NeedsConfirmation, NotReady, Refused, ReviewedImport, StorageError, UndoIncomplete, open_storage
 from ft.storage.records import TEXT_FIELD, category_ids, find, get_fields
 from ft.trades import compute, gain_entry, loss_category
@@ -729,6 +730,14 @@ def coverage(data):
     return out
 
 
+def _first_categories():
+    """An empty app gets the first set with its first statement: without categories nothing says where the money goes."""
+    if store.can_manage and not store.example:
+        data = store.load_for_screens()
+        if not any(data[k] for k in ('categories', 'incomes', 'expenses', 'transfers')) and not data['archived']['categories']:
+            store.arrange([{'id': None, **g} for g in groups.starter()['groups']], [])
+
+
 def make_plan(refresh=True):
     staged = list_staged()
     if not staged:
@@ -748,6 +757,7 @@ def make_plan(refresh=True):
     rules = store.rules()                   # before the copy: if they are damaged there is nothing to do
     backup('preview')
     with data_lock:
+        _first_categories()
         rules, existing, known, shelf = store.rules(), store.load(), store.known_accounts(), _shelf()
         plan = build_plan([(d, open(f['path'], 'rb').read()) for d, f in names.items()], rules, existing, store.trades(),
                           store.seen_lines if store.keeps_lines else None,
@@ -764,7 +774,7 @@ def make_plan(refresh=True):
             _save_shelf(dict(shelf, created=list(dict.fromkeys(shelf['created'] + created))))
             account_ids = {a.name: a.id for a in store.known_accounts()}
     for item in plan['files'] + plan['errors'] + plan.get('unknown', []):
-        item['id'] = names[item['file']]['id']
+        item['id'] = names[item.get('of', item['file'])]['id']
     plan.update({'success': True, 'refreshed': refreshed, 'warning': warning,
                  'accounts': [a['account'] for a in store.load().get('accounts', [])],
                  'categories': sorted(c['category'] for c in existing.get('categories', []) if c.get('category'))})
@@ -889,6 +899,9 @@ def import_own():
 
 @app.route('/api/import/clear', methods=['POST'])
 def import_clear():
+    if store.can_manage and not store.example:
+        with data_lock:
+            store.forget_accounts(_shelf()['created'])          # the ones that only this review needed
     clear_staging()
     return jsonify({'success': True}), 200
 
@@ -1053,7 +1066,7 @@ def import_commit():
             if e.get('ask') and e.get('needs_input') and not ov.get('kind'):
                 problems.append({'id': e['id'], 'description': e['description'], 'error': 'say whether it is income or someone paying you back'})
                 continue
-            if e['kind'] == 'refund' and cat_ids and e.get('category') not in cat_ids:
+            if e['kind'] == 'refund' and cat_ids and e.get('category') not in cat_ids and (e.get('category') or not store.can_manage):
                 problems.append({'id': e['id'], 'description': e['description'], 'error': 'choose which category this money goes back to'})
                 continue
             if store.can_manage and e['kind'] == 'expense' and e.get('category') and not e.get('trade') and e['category'] not in cat_ids:
@@ -1095,6 +1108,11 @@ def import_commit():
         for e in todo:
             units.setdefault(e.get('group') or e['id'], []).append(e)
         people, hints = _to_remember(plan, overrides)
+        if not dry and store.can_manage and not store.rules_for_screens()['you']['names']:
+            # a name that moved money between your banks more than once is yours
+            mine = next((q['names'] for q in plan.get('joined', []) if q['names'] and len(q['pairs']) > 1), None)
+            if mine:
+                store.save_you(mine[:1] if len({norm(n) for n in mine}) == 1 else mine)
         try:
             balances = _read_balances(plan, body.get('balances'))
         except forms.FormError as ex:
@@ -1596,7 +1614,7 @@ def _setup(data=None):
         return None
     now = {**NEW_SETUP, **(now or {})}
     return {**now, 'example': False, 'empty': empty, 'can_example': store.is_untouched, 'names': store.rules_for_screens()['you']['names'],
-            'banks': [a['bank'] for a in data['accounts'] if a['bank'] in READERS]}
+            'banks': list(dict.fromkeys(a['bank'] for a in data['accounts'] if a['bank'] in READERS))}
 
 
 def _setup_step(step, body):
@@ -1619,8 +1637,8 @@ def _setup_step(step, body):
         if any(b not in READERS for b in banks):
             raise forms.FormError('The app does not know this bank. Write it under “Another one”.')
         for key in banks:
-            have = next((a for a in now['accounts'] if a['bank'] == key), None)
-            away = next((a for a in now['archived']['accounts'] if a.get('bank') == key), None)
+            have = next((a for a in now['accounts'] if a['bank'] == key and a['type'] not in SET_ASIDE), None)
+            away = next((a for a in now['archived']['accounts'] if a.get('bank') == key and a.get('type') not in SET_ASIDE), None)
             if not have and away:
                 store.archive('accounts', away['id'], False)
                 have = dict(away, identifiers=[])
@@ -1857,12 +1875,14 @@ def app_status():
     with data_lock:
         data, starts = store.load_for_screens(), store.starts()
         waiting = candidates(data, reviewed_ids(store.history()))
-        seen = coverage(data)
+        seen, covered = coverage(data), store.covered()
+        # savings that are only known by what the main account says do not wait for a statement
+        quiet = {a.name for a in _known_accounts().known if a.type in SET_ASIDE and a.name not in covered and a.bank in _readers() and _readers()[a.bank].pot}
     today = datetime.now().date()
     unsaid = [{'id': a['id'], 'account': a['account']} for a in data.get('accounts', []) if (starts.get(a['account']) or {}).get('known') is False]
     return jsonify({
         'banks': [{'bank': b, 'last': seen.get(b),
-                   'days': (today - datetime.fromisoformat(seen[b]).date()).days if seen.get(b) else None} for b in _with_statements()],
+                   'days': (today - datetime.fromisoformat(seen[b]).date()).days if seen.get(b) else None} for b in _with_statements() if b not in quiet],
         'to_review': len(waiting), 'to_review_amount': round(sum(i['amount'] for i in waiting), 2),
         'uncategorized': sum(1 for e in data.get('expenses', []) if e.get('category') in ('', 'Uncategorized', None)),
         **{k: v for k, v in (('open_transfers', store.open_transfers()), ('no_balance', unsaid)) if v},
@@ -1930,6 +1950,10 @@ def suggest_categories():
     memory = Memory(data.get('expenses', []), {c['category'] for c in data.get('categories', [])})
     out = {e['id']: memory.suggest(e.get('expense')) for e in data.get('expenses', [])
            if e.get('id') and e.get('category') in ('', 'Uncategorized', None)}
+    if store.can_manage:
+        mine = [c['category'] for c in data.get('categories', []) if c.get('category')]
+        texts = {e['id']: e.get('expense') for e in data.get('expenses', []) if e.get('id') in out}
+        out = {k: v or guess(original_description(texts[k]), mine) for k, v in out.items()}
     return jsonify({k: v for k, v in out.items() if v}), 200
 
 

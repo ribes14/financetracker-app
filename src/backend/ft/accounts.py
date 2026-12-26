@@ -11,8 +11,12 @@ A bank does not say whose a file is, so it is worked out from what the file has,
   new         there is no account that could be: it is created
   ask         none of these: the review asks, and its rows wait for the answer. Nothing is guessed
 
+A bank can have several accounts in one file: the main one, savings, a fund. Each one is a File of its own (`apart`), and the ones that are not
+the main one never ask: there is one for them, or it is created with the name that the bank gives it ('Revolut - Savings').
+
 A storage that only knows accounts by their name (Notion) has one per bank, the one with the name of the bank.
 """
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -21,6 +25,7 @@ from typing import Dict, List, Optional
 from .categories import original_description
 from .lines import read_lines
 from .readers import READERS, Reader, Statement, is_newest_first, wallet_name
+from .util import norm
 
 NOT_FOR_STATEMENTS = ("cash", "investment")         # money in your hand, and what an account holds: its statements are of the account that pays
 SET_ASIDE = ("savings", "pocket")
@@ -54,6 +59,7 @@ class File:
     how: str = "ask"
     options: List[Account] = field(default_factory=list)        # the ones it could be, if you want to say it yourself
     layout: Optional[str] = None                    # id of the one that reads it, if its bank was taught by the user (ft/layouts.py)
+    of: Optional[str] = None                        # name of the real file, if this is only one of the accounts that are in it
 
     @property
     def legs(self):
@@ -65,6 +71,30 @@ class File:
         return (days[0], days[-1]) if days else (None, None)
 
 
+def label_key(name):
+    """'EUR Savings account' and 'Savings' are the same thing."""
+    return norm(re.sub(r"\b(?:accounts?|cuentas?|eur|my|mi)\b", " ", name, flags=re.I)) or norm(name)
+
+
+def apart(files: List["File"]) -> List["File"]:
+    """The accounts that are together in a file, each one as a file of its own."""
+    out = []
+    for f in files:
+        parts, st = [p for p in f.statement.parts if p.legs], f.statement
+        if parts:
+            st.ignored = [i for i in st.ignored if not i.reason.startswith("product ")]
+        if st.legs or not parts:
+            out.append(f)
+        for p in parts:
+            name = f"{f.name} ({p.product})"
+            for leg in p.legs:
+                leg.file = name
+            out.append(File(name, f.reader, p, of=f.name))
+        if parts and not st.legs:
+            parts[0].ignored = st.ignored
+    return out
+
+
 def _same(name):
     return " ".join(name.split()).casefold()
 
@@ -73,6 +103,7 @@ class Accounts:
     def __init__(self, known: List[Account]):
         self.known = list(known)
         self.new: List[Account] = []
+        self.same: Dict[tuple, str] = {}            # {(bank, name that it gives to savings): account}
 
     def get(self, name) -> Optional[Account]:
         return next((a for a in self.known + self.new if a.name == name), None)
@@ -97,6 +128,25 @@ class Accounts:
         if waiting and waiting.type == "investment" and not waiting.cash:
             return waiting.name
         return self.create(wallet_name(name), type="investment").name
+
+    def main_of(self, reader) -> Optional[str]:
+        """The account of this bank that is not savings nor a fund, if there is only one."""
+        found = [a.name for a in self.known + self.new if a.reads(reader) and a.type not in SET_ASIDE and not a.archived]
+        return found[0] if len(found) == 1 else None
+
+    def aside(self, reader, owner, label) -> str:
+        """The savings, pocket or fund `label` of the account `owner`. If there is none, it is created."""
+        key = (reader.key, label_key(label))
+        if key in self.same:
+            return self.same[key]
+        mine = [a for a in self.known + self.new if a.reads(reader) and a.type in SET_ASIDE]
+        found = [a for a in mine if label_key(a.name.removeprefix(f"{owner} - ")) == key[1]]
+        alone = [a for a in mine if not a.archived]
+        if not found and len(alone) == 1 and " - " not in alone[0].name:        # one that the user made, with a name of theirs
+            found = alone
+        name = found[0].name if found else self.create(f"{owner} - {label[:1].upper()}{label[1:40]}", type="savings", bank=reader.key).name
+        self.same[key] = name
+        return name
 
     def spec(self, name, cash=None) -> dict:
         """What a storage needs to have this account ready (Storage.save_analysis)."""
@@ -178,6 +228,7 @@ def place(files: List[File], accounts: Accounts, own_ibans: dict, existing: dict
     numbers = defaultdict(set)
     for iban, name in ibans.items():
         numbers[name].add(iban)
+    parts, files = [f for f in files if f.of], [f for f in files if not f.of]
     for f in files:
         _place(f, accounts, ibans, numbers, existing, known_rows, (chosen or {}).get(f.name))
     sure = ("iban", "chosen", "lines", "balance", "movements")
@@ -196,6 +247,31 @@ def place(files: List[File], accounts: Accounts, own_ibans: dict, existing: dict
                     g.account, g.how = None, "ask"
         elif f.how == "new" and any(files.index(g) < n for g in rivals):
             f.account, f.how = None, "ask"
+    for f in parts:
+        _place_part(f, [g for g in files if g.reader.key == f.reader.key], accounts, existing, known_rows)
+
+
+def _place_part(f: File, mains: List[File], accounts: Accounts, existing, known_rows):
+    owner = next((g.account for g in mains if g.name == f.of and g.account), None) or accounts.main_of(f.reader) or f.reader.name
+    names = Counter()                               # what the main account calls it: 'To EUR Holidays' that day, and the same money here
+    day = lambda leg: datetime.strptime(leg.date[:10], "%Y-%m-%d")
+    here = defaultdict(list)
+    for leg in f.legs:
+        here[round(leg.amount, 2)].append(day(leg))
+    for g in mains:
+        for leg in g.legs:
+            label = f.reader.pot(leg)
+            if label and any(abs((day(leg) - d).days) <= 1 for d in here[round(-leg.amount, 2)]):
+                names[label] += 1
+    mine = [a for a in accounts.known if a.reads(f.reader) and a.type in SET_ASIDE and not a.archived]
+    rows = known_rows(_known_keys(f), *f.dates) if known_rows and mine else {}
+    ends = [(d, value) for d, value in _ends(f) if value]
+    known = _alone({a.name: rows.get(a.name, (0, 0))[0] for a in mine}) or _alone({a.name: any(_balance_on(existing, a.name, d) == v for d, v in ends) for a in mine})
+    kinds = {label_key(n) for n in names}
+    f.account = known or accounts.aside(f.reader, owner, names.most_common(1)[0][0] if len(kinds) == 1 else f.statement.product)
+    f.how = "lines" if known else "new" if any(a.name == f.account for a in accounts.new) else "only"
+    for n in [*names, f.statement.product]:         # and those names are this account from now on
+        accounts.same.setdefault((f.reader.key, label_key(n)), f.account)
 
 
 def _place(f: File, accounts: Accounts, ibans, numbers, existing, known_rows, chosen):
@@ -205,11 +281,6 @@ def _place(f: File, accounts: Accounts, ibans, numbers, existing, known_rows, ch
     bankless = [a for a in accounts.known if a.could_read]
     f.options = active + bankless + [a for a in mine if a.archived]
     pick = next((a for a in f.options if chosen and a.id == chosen), None)
-    if not st.legs and st.other:                    # it only has savings: is there an account for them?
-        fit = [a for a in active if a.type in SET_ASIDE]
-        if pick or fit:
-            f.statement = st = st.other
-            active = fit
     settle = lambda account, how: (setattr(f, "account", account.name), setattr(f, "how", how))
     pool = active or [a for a in mine if a.archived]
 
@@ -241,7 +312,7 @@ def _place(f: File, accounts: Accounts, ibans, numbers, existing, known_rows, ch
             return settle(accounts.get(found), how)
 
     if st.main:
-        pool = [a for a in pool if a.type not in SET_ASIDE] or pool
+        pool = [a for a in pool if a.type not in SET_ASIDE]
     denied = any(rows.get(a.name, (0, 0))[1] for a in pool)         # those days are already stored there, with other rows
     if len(pool) == 1 and not others and not denied:
         return settle(pool[0], "only")

@@ -27,14 +27,12 @@ test('the page and the phone understand each other', LIMIT, async (t) => {
   const me = await person({ device: PHONE + SCRIPT }), p = me.page;
   t.after(() => me.end());
   await me.enter(p, '?staged=1#upload');
-  await p.until('the review of both files', "/Import 2 movements/.test(document.querySelector('#upload-bank-btn')?.textContent) && !document.querySelector('#upload-bank-btn').disabled", 60);
+  await p.until('both files are in: there was nothing to ask', "/Imported 2 movements/.test(document.querySelector('#toast').textContent)", 60);
   assert.deepEqual(await p.run('said.map(s => s[0]).slice(0, 2)'), ['received', 'done']);
   await p.until('the phone knows that it is open, and its colour', "said.some(s => s[0] === 'open') && said.some(s => s[0] === 'colour' && /^#[0-9a-f]{6}$/.test(s[1]))", 20);
   const colour = () => p.run("said.filter(s => s[0] === 'colour').pop()[1]"), before = await colour();
   await p.run('toggleTheme()');
   await p.until('and the other colour', `said.filter(s => s[0] === 'colour').pop()[1] !== '${before}'`, 5);
-  await p.click('#upload-bank-btn');
-  await p.until('it is saved', "/Imported 2 movements/.test(document.querySelector('#toast').textContent)", 60);
   await p.until('the notice', "/uninstall the app/.test(document.querySelector('#device-notice').innerText)", 30);
 
   await p.run("location.hash = '#settings'");

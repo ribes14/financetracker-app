@@ -90,7 +90,7 @@ function drawWelcome() {
         <dl class="start-facts"><dt>Where is my data?</dt><dd>${onDevice() ? 'Only on this device. It is not sent anywhere, so keep a backup of your own from time to time.'
     : 'Only in this app, where it is installed. It is not shared with your bank or with any company.'} The app never asks for the password of your bank.</dd>
           <dt>What do I need?</dt><dd>A CSV file from one of your banks: a list of movements that you can download. <button type="button" class="text-btn" data-file-help>How do I get it?</button></dd>
-          <dt>Can I make a mistake?</dt><dd>You see everything before it is saved, and you can undo each import.</dd></dl></section>
+          <dt>Can I make a mistake?</dt><dd>Yes. You can undo each import, and correct any movement later.</dd></dl></section>
     </div>`;
 }
 
@@ -192,7 +192,14 @@ function ownCards(plan) {
     <div class="q-buttons"><button type="button" class="q-btn" data-own="${n}" data-mine="1">${q.names.length ? 'Yes, it is me' : 'Yes, between my accounts'}</button><button type="button" class="q-btn" data-own="${n}" data-mine="">${q.names.length ? 'No, somebody else' : 'No, they are different'}</button></div>
     <p class="row-note">If it is yours, it counts as neither spending nor income${q.names.length ? ', and the app remembers your name' : ''}.</p></article>`).join('');
 }
-const whoCard = (plan) => (!(plan.who || []).length ? '' : `<article class="q-card"><p class="q-hint">Money sent to yourself is not spending. If one of these names is yours, choose it and the app will know.</p>
+/** What the app took for yours without asking, because the same money left one bank and reached the other. */
+function joinedCards(plan) {
+  return (plan.joined || []).map((q, n) => `<article class="q-card is-done"><div class="q-head"><div><strong>${some(q.pairs.length, 'transfer')} between your own accounts</strong>${q.names.length ? `<span class="q-meta">${escapeHtml(titleCase(q.names[0]))}</span>` : ''}</div></div>
+    <ul class="own-moves">${q.pairs.slice(0, 3).map(p => `<li>${moveSays(p)}</li>`).join('')}${q.pairs.length > 3 ? `<li>and ${q.pairs.length - 3} more</li>` : ''}</ul>
+    <p class="row-note">The same money left one of your banks and reached another, so it counts as neither spending nor income.</p>
+    <button type="button" class="text-btn q-skip" data-own="${n}" data-joined="1" data-mine="">${q.names.length ? 'That is not me' : 'They are different'}</button></article>`).join('');
+}
+const whoCard = (plan) => (!(plan.who || []).length ? '' : `<article class="q-card"><p class="q-hint">Money sent to yourself is not spending. Choose your name if you see it here.</p>
   <div class="picks">${plan.who.map((name, n) => `<button type="button" class="pick is-plain" data-who="${n}">${escapeHtml(titleCase(name))}</button>`).join('')}<button type="button" class="pick is-plain" data-who="">None of them</button></div></article>`);
 
 /** The balance at the end of the first statement of an account. `typed`: {account: text, or false if you do not want the one of the bank}. */
@@ -249,9 +256,13 @@ function openSummary() {
   const months = Object.keys(getMonthlyData()).sort(), all = getMonthlyData();
   if (!months.length) return;
   const spent = sum(months, m => all[m].expenses), came = sum(months, m => all[m].income), whole = appData.transfers.filter(t => t.from && t.to), mine = whole.filter(t => !/^(Buy|Sell) /.test(t.transaction || ''));
+  const have = appData.accounts.filter(a => a.balance || banks.some(b => b.bank === a.account));
   const left = without().length, open = openMoves().length, name = (m) => monthLabel(m, { month: 'long' });
   const fact = (value, label, sub = '') => `<li><strong class="num">${value}</strong><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></li>`;
   openSheet(() => `<div class="sheet-head"><div><h2 id="sheet-title">Here is your money</h2><p>${months.length > 1 ? `${name(months[0])} to ${getMonthName(months[months.length - 1])}` : getMonthName(months[0])}</p></div></div>
+    <div class="summary-have"><span>You have</span><strong class="num">${formatCurrency(sum(have, a => a.balance))}</strong></div>
+    <ul class="own-moves summary-accounts">${have.map(a => `<li><span>${escapeHtml(a.account)}</span><strong class="num">${formatCurrency(a.balance)}</strong></li>`).join('')}</ul>
+    ${noBalance.length ? `<p class="form-hint">The file of ${escapeHtml(listOf(noBalance))} does not say how much there is. Write it in Accounts, and this will be exact.</p>` : ''}
     <ul class="start-facts-list">
       ${fact(formatCurrency(spent / months.length), months.length > 1 ? `spent a month, in ${months.length} months` : 'spent this month')}
       ${fact(formatCurrency(came / months.length), months.length > 1 ? 'came in each month' : 'came in')}

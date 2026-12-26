@@ -385,7 +385,7 @@ def test_an_answer_that_was_remembered_is_seen_corrected_and_forgotten(c, api): 
     post(c, "rules/save", id=r["id"], fixed=True, text="To Doe", to=ids(api)[0]["ImaginBank"])
     assert send(c, text("09-05"))["entries"][0]["to"] == "ImaginBank"
     post(c, "rules/remove", id=r["id"])
-    assert send(c, text("09-05"))["entries"][0]["needs_input"]
+    assert send(c, text("09-05"))["entries"][0]["to"] == "?"
     undo(c, done)
     assert rules(c)["learned"] == []
 

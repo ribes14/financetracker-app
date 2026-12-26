@@ -665,10 +665,20 @@ function setupUploadsAndSync() {
     renderImportPlan();
     const first = (plan.unknown || []).find(f => !later.has(f.id));
     if (first && !form.now && !sheet.draw && state.currentView === 'upload') teachFile(first);
+    if (nothingToSay(plan)) {
+      reviewBox.classList.add('is-direct');
+      document.getElementById('import-title').textContent = 'Adding your money';
+      uploadBankBtn.click();
+    }
   }
+
+  /** The first statement goes straight in, if the app has no doubt and no warning: what matters is to see your money. It can be undone. */
+  const nothingToSay = (plan, but = false) => isNew() && !isExample() && !usesNotion() && plan.summary.new > 0 && !uploadBankBtn.disabled && !plan.warning
+    && !['errors', 'unknown', 'unassigned', 'own', 'gaps', ...(but ? [] : ['who'])].some(k => (plan[k] || []).length) && !Object.keys(plan.foreign || {}).length && !plan.files.some(f => (f.notes || []).length);
 
   function closePlan() {
     importPlan = null;
+    reviewBox.classList.remove('is-direct', 'is-one-question');
     imp.balances = {};
     reviewBox.style.display = 'none';
     drawImportHero(null);
@@ -737,7 +747,7 @@ function setupUploadsAndSync() {
       `<option value="${escapeHtml(a)}"${a === selected ? ' selected' : ''}>${escapeHtml(a)}</option>`).join('');
 
   const unanswered = (e0) => !!(e0.ask && e0.needs_input && !(imp.overrides[e0.id] || {}).kind);
-  const missingCategory = (e0) => { const e = effective(e0); return e.kind === 'refund' && !e.category && (importPlan.categories || []).length > 0; };
+  const missingCategory = (e0) => { const e = effective(e0); return e.kind === 'refund' && !e.category && (usesNotion() || (imp.overrides[e0.id] || {}).kind === 'refund') && (importPlan.categories || []).length > 0; };
 
   function categoryPicker(e0) {
     const e = effective(e0);
@@ -756,9 +766,9 @@ function setupUploadsAndSync() {
   };
 
   // Rows that cannot be imported without an answer. Decided from the plan, not from the answer, so cards stay put.
-  const isQuestion = (e0) => isFresh(e0) && (e0.needs_input || (e0.kind === 'refund' && !e0.category));
-  // Spending the app knows nothing about (sent Bizums, a new shop): a category or a note is useful, never required.
-  const isUnexplained = (e0) => isFresh(e0) && !isQuestion(e0) && e0.kind === 'expense' && !e0.trade && !e0.category;
+  const isQuestion = (e0) => isFresh(e0) && (e0.needs_input || (usesNotion() && e0.kind === 'refund' && !e0.category));
+  // Spending the app knows nothing about (a new shop), and what somebody paid you: an answer is useful, never required.
+  const isUnexplained = (e0) => isFresh(e0) && !isQuestion(e0) && !e0.trade && ((e0.kind === 'expense' && !e0.category) || (e0.ask && !e0.rule && e0.kind === 'income' && !usesNotion()));
   const isUnresolved = (e0) => {
     const e = effective(e0);
     return costMissing(e0) || unanswered(e0) || missingCategory(e0) || (e.kind === 'transfer' && (!e.from || !e.to || e.from === e.to || !reachable(e.from) || !reachable(e.to)));
@@ -838,7 +848,7 @@ function setupUploadsAndSync() {
     const cost = t.cost !== null ? t.cost : (costMissing(e0) ? null : Number(typed));
     const gain = cost === null ? null : t.proceeds - cost;
     const input = t.cost === null && isFresh(e0)
-      ? ` <label>What you paid for them <input type="number" min="0" step="0.01" class="cost-input" data-id="${e0.id}" data-field="cost" value="${escapeHtml(String(typed || ''))}"> €</label>` : '';
+      ? ` <label>What you paid for them <input type="number" min="0" step="0.01" class="cost-input" data-id="${e0.id}" data-field="cost" value="${escapeHtml(String(typed || ''))}"> €</label>${costMissing(e0) && !usesNotion() ? ` <button type="button" class="text-btn" data-act="no-cost" data-id="${e0.id}">I do not know: count no profit</button>` : ''}` : '';
     return `<div class="trade-detail">${t.shares} shares · sold ${formatCurrency(t.proceeds)}${cost === null ? '' : ` · cost ${formatCurrency(cost)} · <strong class="${gain >= 0 ? 'positive' : 'negative'}">${gain >= 0 ? 'gain +' : 'loss '}${formatCurrency(gain)}</strong>`}${t.fee ? ` · fee ${formatCurrency(t.fee)} (separate expense)` : ''}${input}</div>`;
   }
 
@@ -912,7 +922,7 @@ function setupUploadsAndSync() {
     reviewBox.style.display = 'block';
     document.getElementById('import-files').innerHTML = p.files.map(f =>
       `<span class="file-chip"><strong>${escapeHtml(f.bank)}</strong>${isLost(f) ? ' <em>which account?</em>' : ''}${f.options && (f.options.length || f.layout) && f.account && !isLost(f) ? `<button type="button" class="chip-move" data-move="${f.id}" aria-expanded="${imp.moving.has(f.id)}" aria-label="Change the account of ${escapeHtml(f.file)}${f.layout ? ', or how it is read' : ''}">Change</button>` : ''} · ${f.rows} rows${f.from ? `, ${shortDate(f.from)} to ${shortDate(f.to)}` : ''}${f.ignored ? ` · <em>${f.ignored} ignored</em>` : ''}
-        <button type="button" class="chip-x" data-unstage="${f.id}" aria-label="Remove this file">×</button></span>`).join('');
+        ${f.of ? '' : `<button type="button" class="chip-x" data-unstage="${f.id}" aria-label="Remove this file">×</button>`}</span>`).join('');
     const s = p.summary, same = p.entries.filter(e => e.same_as && e.status === 'duplicate');
     const strange = p.unknown || [];
     document.getElementById('import-teach-box').style.display = strange.length ? '' : 'none';
@@ -932,7 +942,8 @@ function setupUploadsAndSync() {
       document.getElementById(id).innerHTML = html;
       if (count !== undefined) document.getElementById(`${id}-count`).textContent = count;
     };
-    put1('import-own', ownCards(p), own.length ? `${own.length} left` : '');
+    document.querySelector('#import-own-box h2').textContent = own.length ? 'Is this your own money?' : 'Already recognised';
+    put1('import-own', ownCards(p) + joinedCards(p), own.length ? 'optional' : '');
     put1('import-who', own.length ? '' : whoCard(p));                // the sure question goes first
     if (!document.getElementById('import-openings').contains(held)) put1('import-openings', openingRows(p, imp.balances));
     const checked = (p.reconcile || []).filter(r => !r.first);
@@ -990,7 +1001,9 @@ function setupUploadsAndSync() {
     if (rest.some(e => !imp.skip.has(e.id) && isUnresolved(e))) document.getElementById('import-ready-box').open = true;
     document.getElementById('import-later').hidden = details.length === loose.length;
     updateImportButton();
-    drawImportHero({ fresh: s.new, dups: s.duplicates, asked: questions.length + lost.length + strange.length + own.length, left: left + lost.length + strange.length + own.length, same: same.length });
+    const oneQuestion = (p.who || []).length > 0 && nothingToSay(p, true);           // the only thing between somebody new and their money
+    reviewBox.classList.toggle('is-one-question', oneQuestion);
+    drawImportHero({ who: oneQuestion, fresh: s.new, dups: s.duplicates, asked: questions.length + lost.length + strange.length, left: left + lost.length + strange.length, same: same.length });
     // drawing again must not lose the keyboard's place
     if (was) {
       const same = [...reviewBox.querySelectorAll('[data-id]')].find(n => ['id', 'field', 'act', 'kind', 'category'].every(k => n.dataset[k] === was[k]));
@@ -1019,9 +1032,8 @@ function setupUploadsAndSync() {
   }
 
   function updateImportButton() {
-    const list = pendingEntries(), lost = (importPlan.unassigned || []).length + (importPlan.own || []).length;
-    const asking = new Set((importPlan.own || []).flatMap(q => q.pairs.flatMap(x => x.ids)));
-    const unresolved = [...list.filter(e => !asking.has(e.id) && isUnresolved(e)), ...Array(lost)];
+    const list = pendingEntries(), lost = (importPlan.unassigned || []).length;
+    const unresolved = [...list.filter(isUnresolved), ...Array(lost)];
     const agree = !list.length && importPlan.summary.to_confirm > 0;       // nothing to add, but the matches are worth keeping
     uploadBankBtn.disabled = (list.length === 0 && !agree) || unresolved.length > 0;
     dryRunBtn.disabled = list.length === 0 || unresolved.length > 0;
@@ -1090,7 +1102,7 @@ function setupUploadsAndSync() {
     }
     const mine = ev.target.closest('[data-own]'), who = ev.target.closest('[data-who]');
     if (mine) {
-      const q = importPlan.own[mine.dataset.own];
+      const q = (mine.dataset.joined ? importPlan.joined : importPlan.own)[mine.dataset.own];
       sayOwn({ ids: q.pairs.flatMap(p => p.ids), names: q.names, mine: Boolean(mine.dataset.mine) });
       return;
     }
@@ -1108,6 +1120,13 @@ function setupUploadsAndSync() {
     const m = ev.target.closest('[data-act="same"]');
     if (m) {
       m.dataset.kind === 'other' ? imp.includeDups.add(m.dataset.id) : imp.includeDups.delete(m.dataset.id);
+      renderImportPlan();
+      return;
+    }
+    const none = ev.target.closest('[data-act="no-cost"]');
+    if (none) {
+      const { id } = none.dataset;
+      imp.overrides[id] = Object.assign(imp.overrides[id] || {}, { cost: String(importPlan.entries.find(x => x.id === id).trade.proceeds) });
       renderImportPlan();
       return;
     }
@@ -1163,9 +1182,10 @@ function setupUploadsAndSync() {
           reloadAll().then(async () => { if (r.first && !r.waiting) { await renderStatus(); openSummary(); } });
           if (r.waiting) loadReview([]);            // one of the files is still waiting for you to say how to read it
           if (usesNotion()) setTimeout(() => { const b = document.getElementById('sync-notion-btn'); if (b) b.click(); }, 800);
-        } else { updateImportButton(); }
+        } else { reviewBox.classList.remove('is-direct'); updateImportButton(); }
       } catch (err) {
         console.error('Bank import error:', err);
+        reviewBox.classList.remove('is-direct');
         bankSyncStatus.textContent = '✗ ' + err.message;
         bankSyncStatus.className = 'upload-status error';
         updateImportButton();

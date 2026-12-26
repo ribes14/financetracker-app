@@ -58,6 +58,8 @@ def foreseen(name, a):
             assert f["account"] == f["bank"]
             [f.pop(k) for k in ("account", "format", "how", "iban", "options")]
         assert all(e.pop("why") for e in a["entries"])                      # each row says why
+        for e in a["entries"]:                      # a refund also finds its purchase in the same file
+            e["notes"] = [n for n in e["notes"] if name.startswith("new statements") is False or not n.startswith("refund of your purchase")]
         a["learn_ibans"].pop(OWN_IBAN, None)                        # the account number in the header of a statement is learned
     return a
 

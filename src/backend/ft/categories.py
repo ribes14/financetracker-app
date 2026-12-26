@@ -6,6 +6,7 @@ exactly as with an income, but spending goes down instead of income going up - i
 import re
 from collections import Counter, defaultdict
 
+from .shops import guess
 from .util import norm
 
 REFUND_PREFIX, PAYBACK_PREFIX = "Refund - ", "Paid back - "
@@ -93,15 +94,23 @@ def shop_types(legs) -> dict:
     return {merchant(l.description): l.extra["mcc"] for l in legs if l.extra.get("mcc") and merchant(l.description)}
 
 
-def enrich(entries, existing, learned_people, types=None) -> None:
-    """Suggest categories and decide which incoming payments need the question 'income or paying you back?'."""
+def enrich(entries, existing, learned_people, types=None, sure=True) -> None:
+    """Suggest categories and decide which incoming payments need the question 'income or paying you back?'.
+    `sure`: only with what you chose before, and that question has to be answered. If not, a shop that is well known gets its category
+    (ft/shops.py), and what somebody pays you is income until you say something else."""
     allowed = {c["category"] for c in existing.get("categories", []) if c.get("category")}
     past = existing.get("expenses", [])
     types = types or {}
     memory = Memory(past, allowed, types)
     from .cleanup import split_hint                 # (cleanup builds on this module)
-    bought = [{"expense": e["description"], "amount": e["amount"], "date": e["date"],
-               "category": memory.suggest(e["description"], types.get(merchant(e["description"]), ""))}
+
+    def category_of(e):
+        text, code = e["description"], types.get(merchant(e["description"]), "")
+        chosen = memory.suggest(text, code)
+        if chosen or sure or merchant(text) in memory.by_merchant:          # if you put them in several, none is the good one
+            return chosen, "The category is the one that you chose for others like it."
+        return guess(text, allowed, code, person=bool(e.get("person"))), "The category is the usual one for a payment like this."
+    bought = [{"expense": e["description"], "amount": e["amount"], "date": e["date"], "category": category_of(e)[0]}
               for e in entries if e["status"] == "new" and e["kind"] == "expense" and not e.get("trade")]
     for e in entries:
         # one that only looks like a stored movement may turn out to be another: then it needs the same answers
@@ -113,7 +122,7 @@ def enrich(entries, existing, learned_people, types=None) -> None:
                 e["kind"] = known
                 e["notes"].append("same answer as last time for this person")
                 e["why"] = ["You told the app to remember it for this person."]
-            else:
+            elif sure:
                 e["conf"], e["needs_input"] = "needs_input", True
             hint = split_hint(e["amount"], e["date"], past + bought)
             if hint:
@@ -121,15 +130,15 @@ def enrich(entries, existing, learned_people, types=None) -> None:
                 e["split_category"] = hint["category"] if hint["category"] in allowed else None
         elif e["kind"] == "expense":
             if not e.get("category"):               # the one of your rule
-                e["category"] = memory.suggest(e["description"], types.get(merchant(e["description"]), ""))
+                e["category"], why = category_of(e)
                 if e["category"]:
-                    e["why"] = [*e.get("why", []), "The category is the one that you chose for others like it."]
+                    e["why"] = [*e.get("why", []), why]
         elif e["kind"] == "refund" and not e.get("category"):
-            same = [p for p in past if merchant(p.get("expense")) and merchant(p["expense"]) == merchant(e["description"])
+            same = [p for p in (past if sure else past + bought) if merchant(p.get("expense")) and merchant(p["expense"]) == merchant(e["description"])
                     and abs(p["amount"] - e["amount"]) < 0.005 and p["date"][:10] <= e["date"][:10]]
             if same:
                 buy = max(same, key=lambda p: p["date"])
                 e["notes"].append(f"refund of your purchase of {buy['date'][:10]}")
                 if buy.get("category") in allowed:
                     e["category"] = buy["category"]
-            e["category"] = e.get("category") or memory.suggest(e["description"])
+            e["category"] = e.get("category") or category_of(e)[0]

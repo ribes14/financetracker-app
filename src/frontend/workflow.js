@@ -96,6 +96,7 @@ async function renderStatus() {
   byId('mobile-review-dot').hidden = !waiting;
 
   banks = s.banks;
+  noBalance = (s.no_balance || []).map(a => a.account);
   drawImportHero();
 
   const items = [];
@@ -124,7 +125,7 @@ function onActivate(root, selector, fn) {
 }
 
 // ---------------------------------------------------------------- the top of Import
-let banks = [], importNow = null;
+let banks = [], importNow = null, noBalance = [];
 
 /** plan: {fresh, dups, asked, left} while statements are being checked, null when there are none, nothing to keep it. */
 function drawImportHero(plan) {
@@ -133,14 +134,14 @@ function drawImportHero(plan) {
   const names = old.map(b => b.bank);
   byId('bank-drop-zone').dataset.tone = p ? (p.left ? 'flat' : 'under') : !banks.length || isNew() ? 'flat' : old.length ? 'over' : 'under';
   byId('import-title').textContent = p
-    ? (p.left ? `${p.left} question${p.left > 1 ? 's' : ''} left` : p.fresh ? 'Ready to import' : p.same ? 'Are these the same?' : 'Nothing new here')
+    ? (p.who ? 'Just one question' : p.left ? `${p.left} question${p.left > 1 ? 's' : ''} left` : p.fresh ? 'Ready to import' : p.same ? 'Are these the same?' : 'Nothing new here')
     : !banks.length ? 'Your statements' : isNew() ? 'Add your first statement' : old.length ? `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} need` : `${names[0]} needs`} a statement` : 'Your banks are up to date';
-  byId('import-note').textContent = p ? `${p.fresh} new, ${p.dups} you already have` : '';
+  byId('import-note').textContent = p ? (p.who ? `Your ${p.fresh} movements are ready` : `${p.fresh} new, ${p.dups} you already have`) : '';
   byId('import-progress').hidden = !(p && p.asked);
   if (p && p.asked) byId('import-progress').firstElementChild.style.width = `${(1 - p.left / p.asked) * 100}%`;
   byId('import-hint').hidden = Boolean(p);
   if (appData.formats.length) byId('import-hint').textContent = usesNotion() ? 'CSV files from ImaginBank, Revolut and Trade Republic, all at once. Nothing is saved until you confirm.'
-    : 'CSV files from your banks, all at once. The first time the app sees a new one, it asks what each column is. Nothing is saved until you confirm.';
+    : `CSV files from your banks, all at once. The first time the app sees a new one, it asks what each column is. ${isNew() ? 'If nothing is in doubt, you see your money at once. You can undo it.' : 'Nothing is saved until you confirm.'}`;
   byId('btn-add-by-hand').hidden = Boolean(p) || isExample();
   byId('btn-browse-bank-csv').hidden = isExample();
   byId('btn-file-help').hidden = Boolean(p) || !appData.setup || isExample();

@@ -18,10 +18,11 @@ FAMILIES = (
 STARTER = (
     ("Food", "green", "fork", (("Groceries", "green", "cart"), ("Dining", "orange", "fork"), ("Coffee", "brown", "cup"))),
     ("Transport", "blue", "car", (("Transit", "blue", "train"), ("Car", "indigo", "car"), ("Fuel", "red", "fuel"), ("Flights", "teal", "plane"))),
-    ("Home", "brown", "house", (("Rent", "brown", "house"), ("Bills", "amber", "receipt"))),
-    ("Shopping", "pink", "bag", (("Clothing", "pink", "shirt"), ("Tech", "gray", "laptop"))),
-    ("Leisure", "purple", "film", (("Going out", "purple", "glass"), ("Subscriptions", "indigo", "music"))),
-    ("Health", "red", "heart", (("Pharmacy", "red", "pill"), ("Gym", "orange", "dumbbell"))),
+    ("Home", "brown", "house", (("Rent", "brown", "house"), ("Bills", "amber", "receipt"), ("Household", "teal", "wrench"))),
+    ("Shopping", "pink", "bag", (("Clothing", "pink", "shirt"), ("Tech", "gray", "laptop"), ("Online shopping", "amber", "bag"))),
+    ("Leisure", "purple", "film", (("Going out", "purple", "glass"), ("Subscriptions", "indigo", "music"), ("Trips", "teal", "bed"))),
+    ("Health", "red", "heart", (("Pharmacy", "red", "pill"), ("Gym", "orange", "dumbbell"), ("Health and care", "pink", "heart"))),
+    ("Money", "gray", "coins", (("People", "blue", "send"), ("Cash", "green", "coins"), ("Fees and taxes", "gray", "receipt"))),
 )
 
 
