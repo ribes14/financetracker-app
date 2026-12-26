@@ -298,6 +298,11 @@ class Storage(ABC):
         """The other account of a transfer that was saved with only one, because its bank was not here yet."""
         raise StorageError(NOT_MANAGED)
 
+    def place_transfers(self, ids: list, account_id: Optional[str], name: str = "", value: Optional[float] = None, day: str = "",
+                        request: Optional[Request] = None, simulate=False) -> Result:
+        """The same for several at once. Without `account_id`, a new investment account called `name`. `value`: what it is worth at the end of `day`."""
+        raise StorageError(NOT_MANAGED)
+
     def starts(self) -> dict:
         """The accounts whose opening balance is worked out by the app: {name: {"from": first day that its statements cover, "known": bool}}, or {name: None}
         if it has had no statement nor balance yet. The ones that are not here have the one that the user, or their old data, said."""

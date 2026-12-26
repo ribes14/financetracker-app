@@ -24,7 +24,7 @@ from typing import Dict, List, Optional
 
 from .categories import original_description
 from .lines import read_lines
-from .readers import READERS, Reader, Statement, is_newest_first, wallet_name
+from .readers import BY_NAME, Reader, Statement, is_newest_first, wallet_name
 from .util import norm
 
 NOT_FOR_STATEMENTS = ("cash", "investment")         # money in your hand, and what an account holds: its statements are of the account that pays
@@ -360,7 +360,7 @@ def _place(f: File, accounts: Accounts, ibans, numbers, existing, known_rows, ch
 def by_name_of_bank() -> Accounts:
     """For a storage that does not know the type or the bank of its accounts."""
     known = []
-    for r in READERS.values():
+    for r in BY_NAME.values():
         known.append(Account(r.name, id=r.name, bank=r.key))
         if r.trades:
             known.append(Account(wallet_name(r.name), id=wallet_name(r.name), type="investment", cash=r.name))

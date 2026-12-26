@@ -620,7 +620,7 @@ function renderAccounts() {
 
   const positive = sum(accounts.filter(a => a.balance > 0), a => a.balance) || 1;
   const tint = (a) => ACCOUNT_TINTS[appData.accounts.findIndex(x => x.id === a.id) % ACCOUNT_TINTS.length];
-  el('accounts-list').innerHTML = `<div class="split" aria-hidden="true">${accounts.filter(a => a.balance > 0).map(a => `<i style="flex:${a.balance / positive};background:${tint(a)}"></i>`).join('')}</div>
+  el('accounts-list').innerHTML = `${placeCard()}<div class="split" aria-hidden="true">${accounts.filter(a => a.balance > 0).map(a => `<i style="flex:${a.balance / positive};background:${tint(a)}"></i>`).join('')}</div>
     ${accounts.map(a => `<button type="button" class="mv ${a.balance ? '' : 'is-empty'}" data-account="${escapeHtml(a.account)}">
       <span class="badge-icon letter" style="--c:${tint(a)}">${escapeHtml((a.account || '?')[0])}</span>
       <span class="mv-text"><strong>${escapeHtml(a.account)}</strong><small>${a.balance > 0 ? `${(a.balance / positive * 100).toFixed(0)}% of the total` : 'No balance'}</small></span>
@@ -646,7 +646,7 @@ function openAccount(account) {
     ].filter(r => !at || getMonthKey(r.date) === at).sort(newest);
     return `<div class="sheet-head"><div><h2 id="sheet-title">${escapeHtml(account)}</h2><p>${bankOf(acc) ? `${escapeHtml(bankOf(acc))} · ` : ''}Balance now</p></div></div>
       <p class="sheet-amount num">${formatCurrency(acc.balance)}</p>
-      ${usesNotion() || !acc.id ? '' : `<button type="button" class="undo-btn" data-account-edit="${escapeHtml(acc.id)}">Edit account</button>${acc.type === 'investment' ? '' : ` <button type="button" class="undo-btn" data-balance-of="${escapeHtml(acc.id)}">Correct the balance</button>`}`}
+      ${usesNotion() || !acc.id ? '' : `<button type="button" class="undo-btn" data-account-edit="${escapeHtml(acc.id)}">Edit account</button> <button type="button" class="undo-btn" data-balance-of="${escapeHtml(acc.id)}">${acc.type === 'investment' ? 'Update its value' : 'Correct the balance'}</button>`}
       ${Object.keys(mine).length ? `<h3 class="sheet-sub">Change each month</h3><div class="bars-wrap" style="--c:#3b82d6">${barRow(shown.map(m => ({ key: m, label: monthLabel(m), value: mine[m] || 0, short: shortMoney(mine[m] || 0), title: `${getMonthName(m)}: ${signed(mine[m] || 0)}` })), at)}</div>` : ''}
       <h3 class="sheet-sub">${at ? getMonthName(at) : 'Latest movements'}</h3>${rows.slice(0, 50).map(r => movementRow(r, true)).join('') || '<p class="empty-state">No movements.</p>'}
       ${rows.length > 50 ? `<p class="panel-note">Showing 50 of ${rows.length}. Tap a month above to narrow it down.</p>` : ''}`;

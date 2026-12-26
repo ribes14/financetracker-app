@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from ft.readers import READERS
+from ft.readers import BY_NAME
 from tests.test_api import answers, api, sqlite_only, upload  # noqa: F401 (fixture)
 from tests.test_by_hand import ids, post, undo
 from tests.test_review import client
@@ -333,7 +333,7 @@ def test_the_export_has_the_banks_and_the_identifiers(c, api):  # noqa: F811
     with zipfile.ZipFile(io.BytesIO(c.get("/api/export").data)) as z:
         d = json.loads(z.read("data.json"))["tables"]
         assert "ImaginBank" in z.read("csv/account_identifiers.csv").decode("utf-8-sig")
-    assert [i["value"] for i in d["account_identifiers"]] == ["2222"] and {a["bank"] for a in d["accounts"]} == {None, *READERS}
+    assert [i["value"] for i in d["account_identifiers"]] == ["2222"] and {a["bank"] for a in d["accounts"]} == {None, *(r.key for r in BY_NAME.values())}
 
 
 # ------------------------------------------------------------------ other currencies

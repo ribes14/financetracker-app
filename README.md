@@ -46,7 +46,7 @@ It needs Chrome, Edge or Firefox from 2023 or later, or iOS 16.4 or later. The f
 
 | | |
 |---|---|
-| Revolut, ImaginBank, Trade Republic | Recognised without doing anything. From Revolut, savings and funds too, each one in its own account |
+| Revolut, ImaginBank, Trade Republic, MyInvestor | Recognised without doing anything. From Revolut, savings and funds too, each one in its own account |
 | Any other one that gives a CSV in euros | The first time, you say what each column is. The app remembers it |
 
 It does not read PDF files, and it does not understand other currencies. This project has no relation with any bank.

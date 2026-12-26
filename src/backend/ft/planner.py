@@ -12,7 +12,7 @@ from .layouts import Formats, look
 from .models import Leg
 from .own import ELSEWHERE, complete, owner, questions, who
 from .lines import links, read_lines, separate_trades
-from .readers import READERS, find_reader, is_newest_first
+from .readers import BY_NAME, READERS, find_reader, is_newest_first
 from .readers.base import because, entry
 from .table import NotReadable, refuse_other_files
 from .trades import attach_gains, loss_category, merge_trades
@@ -354,7 +354,7 @@ def _give_accounts(found: List[File], accounts: Accounts, managed) -> List[dict]
                     wallets[f.account] = accounts.wallet_of(f.account)
                     needed[wallets[f.account]] = accounts.spec(wallets[f.account], cash=f.account)
                 leg.wallet = wallets[f.account]
-                if managed:
+                if managed and leg.extra.get("trade"):
                     leg.extra["trade"]["account"] = leg.wallet
     return list(needed.values())
 
@@ -384,6 +384,8 @@ def _read(name, raw, formats) -> File:
     """The file, read by the reader of its bank. None if it is of no known one. ValueError if it is, and cannot be read."""
     text = decode_bytes(raw)
     reader = find_reader(text)
+    if reader and formats is None and reader.name not in BY_NAME:       # Notion only knows accounts by their name
+        reader = None
     if reader and (formats is None or reader.owns(text)):
         return File(name, reader, reader.parse(text, name))
     found = formats and formats.find(raw)
@@ -483,6 +485,9 @@ def _never_below_zero(entries, legs, existing, accounts: Accounts, readers) -> T
 def _leave_open(entries) -> None:
     """A transfer of yours whose other bank is not here: it waits for it, and nobody has to say anything now (own.ELSEWHERE)."""
     for e in entries:
+        if e["status"] == "new" and e.get("_yours") and e["kind"] in ("income", "expense"):
+            side = "to" if e["kind"] == "income" else "from"
+            e.update({"kind": "transfer", side: e["account"], side + "_conf": "certain", "account": None, "category": None, "ask": False})
         if e["status"] == "new" and e["kind"] == "transfer" and not e.get("trade") and bool(e["from"]) != bool(e["to"]) and not e.get("same_as"):
             e["to" if e["from"] else "from"] = ELSEWHERE
             e.update(conf="open", needs_input=False, notes=[n for n in e["notes"] if not n.startswith("pick the ")])
@@ -538,7 +543,7 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
         if file:
             found.append(file)
         elif formats is None:
-            *most, last = (r.name for r in READERS.values())
+            *most, last = BY_NAME
             errors.append({"file": name, "error": f"Could not recognise this file (not an export of {', '.join(most)} or {last})."})
         else:
             new = _unknown(name, raw, formats)
@@ -652,6 +657,7 @@ def _build(files: List[Tuple[str, bytes]], rules: dict, existing: dict, ledger: 
         e.pop("_auto", None)
         e.pop("_pot", None)
         e.pop("_else", None)
+        e.pop("_yours", None)
         e.pop("_inside", None)
         if not managed:
             e.pop("why", None)

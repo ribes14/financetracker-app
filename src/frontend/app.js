@@ -946,7 +946,7 @@ function setupUploadsAndSync() {
     put1('import-own', ownCards(p) + joinedCards(p), own.length ? 'optional' : '');
     put1('import-who', own.length ? '' : whoCard(p));                // the sure question goes first
     if (!document.getElementById('import-openings').contains(held)) put1('import-openings', openingRows(p, imp.balances));
-    const checked = (p.reconcile || []).filter(r => !r.first);
+    const checked = (p.reconcile || []).filter(r => !r.first && !(r.basis === 'cost' && appData.accounts.some(a => a.account === r.account && a.initialAmount)));       // an account with the value that you wrote is not at its cost
     document.getElementById('import-reconcile').innerHTML = checked.length ? '<header class="panel-head"><h2>Balance check</h2></header>' + checked.map(r => {
       const unknown = r.projected === null || r.projected === undefined;
       const ok = !unknown && Math.abs(r.diff) < 0.01;

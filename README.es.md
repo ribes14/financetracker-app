@@ -46,7 +46,7 @@ Necesita Chrome, Edge o Firefox de 2023 o posterior, o iOS 16.4 o posterior. La 
 
 | | |
 |---|---|
-| Revolut, ImaginBank, Trade Republic | Los reconoce sin hacer nada. De Revolut, también los ahorros y los fondos, cada uno en su cuenta |
+| Revolut, ImaginBank, Trade Republic, MyInvestor | Los reconoce sin hacer nada. De Revolut, también los ahorros y los fondos, cada uno en su cuenta |
 | Cualquier otro que dé un CSV en euros | La primera vez le dices qué es cada columna, y lo recuerda |
 
 No lee PDF ni entiende otras monedas. Este proyecto no tiene relación con ningún banco.

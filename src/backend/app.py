@@ -34,6 +34,7 @@ from ft.journal import blocked_by, changes, public, reviewed_ids
 from ft.shops import guess
 from ft.storage import HalfDone, NeedsConfirmation, NotReady, Refused, ReviewedImport, StorageError, UndoIncomplete, open_storage
 from ft.storage.records import TEXT_FIELD, category_ids, find, get_fields
+from ft.sheet import as_csv
 from ft.trades import compute, gain_entry, loss_category
 from ft.util import norm
 
@@ -647,6 +648,7 @@ def stage_files(files):
     for name, raw in files:
         if not raw:
             continue
+        raw = as_csv(raw)
         sha = hashlib.sha1(raw).hexdigest()[:12]
         base = secure_filename(name) or 'statement.csv'
         path = os.path.join(STAGE_FOLDER, f'{sha}__{base}')
@@ -1443,6 +1445,26 @@ def complete_transaction():
     """Say which account was the other side of a transfer that only has one: {"id", "account"}."""
     return _by_hand('edit', 'complete', lambda b: {'id': _read_id(b.get('id'), 'movement'), 'account': _read_id(b.get('account'), 'account')},
                     lambda a, sent, body, dry: store.complete_transfer(a['id'], a['account'], sent, simulate=dry))
+
+
+@app.route('/api/transactions/place', methods=['POST'])
+def place_transactions():
+    """The same for many: {"ids", "account"}, or {"ids", "name"} for an account that is not here yet. "value": what that account is worth today, if it is said."""
+    def read(body):
+        asked = {'ids': forms.ids(body.get('ids'), 'transfers'), 'account': body.get('account') and _read_id(body['account'], 'account'),
+                 'value': None if body.get('value') in (None, '') else forms.amount(body['value'], 'value', zero=True)}
+        if not asked['ids']:
+            raise forms.FormError('Tick at least one.')
+        asked['name'] = '' if asked['account'] else forms.name(body.get('name'))
+        asked['day'] = datetime.now().strftime('%Y-%m-%d')
+        return asked
+
+    def run(asked, sent, body, dry):
+        there = {t['id'] for t in store.load()['transfers']}
+        if not there.issuperset(asked['ids']):
+            raise Refused(f'Some of these transfers are no longer there - {TRY_AGAIN}.')
+        return store.place_transfers(asked['ids'], asked['account'], asked['name'], asked['value'], asked['day'], sent, simulate=dry)
+    return _by_hand('edit', 'place', read, run)
 
 
 @app.route('/api/categories/save', methods=['POST'])

@@ -1212,27 +1212,56 @@ class SqliteStorage(GroupsPart, RulesPart, Storage):
 
     def complete_transfer(self, movement_id, account_id, request=None, simulate=False):
         with self._writing(simulate) as db, self._archived_accounts_stay(db):
-            m = self._stored(db, "transfers", movement_id)
-            if bool(m["from_name"]) == bool(m["to_name"]):
-                raise Refused("This transfer already has its two accounts.")
+            m = self._half(db, movement_id)
             name = self._active(db, "accounts", account_id)["name"]
             src, dst = m["from_name"] or name, m["to_name"] or name
-            if src == dst:
-                raise Refused("The money leaves and enters the same account. Choose another one.")
             action_id = self._start_action(db, "edit", _join_text(m), request, what=f"Transfer between {src} and {dst}")
-            mine, before = self._lines_of(db, movement_id), self._before_starts(db)
-            self._archive(db, movement_id)
-            self._add_step(db, action_id, "archive", "movement", movement_id)
-            mid = self._save_entry(db, {"kind": "transfer", "description": m["description"], "amount": m["amount_minor"] / 100, "date": _join_date(m["date"], m["time"]),
-                                        "from": src, "to": dst}, m["import_id"])
-            _update(db, "movements", "id", mid, note=m["note"])
-            for line in mine:
-                self._link(db, mid, line["line_id"], line["part"], line["origin"])
-            self._add_step(db, action_id, "create", "movement", mid)
+            before = self._before_starts(db)
+            steps = self._fill_half(db, action_id, m, name)
             self._keep_starts(db, action_id, before)
-            section, rec = _record(m)
-            done = self._created(db, mid)
-            return Result(steps=[{"op": "archived", "section": section, "record": rec}, done], action_id=action_id, record=done["record"])
+            return Result(steps=steps, action_id=action_id, record=steps[-1]["record"])
+
+    def _half(self, db, movement_id):
+        m = self._stored(db, "transfers", movement_id)
+        if bool(m["from_name"]) == bool(m["to_name"]):
+            raise Refused("This transfer already has its two accounts.")
+        return m
+
+    def _fill_half(self, db, action_id, m, name) -> list:
+        src, dst = m["from_name"] or name, m["to_name"] or name
+        if src == dst:
+            raise Refused("The money leaves and enters the same account. Choose another one.")
+        mine = self._lines_of(db, m["id"])
+        self._archive(db, m["id"])
+        self._add_step(db, action_id, "archive", "movement", m["id"])
+        mid = self._save_entry(db, {"kind": "transfer", "description": m["description"], "amount": m["amount_minor"] / 100, "date": _join_date(m["date"], m["time"]),
+                                    "from": src, "to": dst}, m["import_id"])
+        _update(db, "movements", "id", mid, note=m["note"])
+        for line in mine:
+            self._link(db, mid, line["line_id"], line["part"], line["origin"])
+        self._add_step(db, action_id, "create", "movement", mid)
+        section, rec = _record(m)
+        return [{"op": "archived", "section": section, "record": rec}, self._created(db, mid)]
+
+    def place_transfers(self, ids, account_id, name="", value=None, day="", request=None, simulate=False):
+        with self._writing(simulate) as db, self._archived_accounts_stay(db):
+            halves = [self._half(db, i) for i in ids]
+            if account_id:
+                name = self._active(db, "accounts", account_id)["name"]
+            else:
+                other = self._with_name(db, "accounts", name)
+                if other:
+                    raise Refused(f"There is already an account called '{other['name']}'. Choose it in the list" + (", after bringing it back from the archive." if other["archived_at"] else "."))
+            action_id = self._start_action(db, "edit", name, request, what=f"{len(halves)} transfer{'' if len(halves) == 1 else 's'} with {name}")
+            if not account_id:
+                account_id = self._create_account(db, name, "investment")
+                self._add_step(db, action_id, "create", "account", account_id)
+            before = self._before_starts(db)
+            steps = [s for m in halves for s in self._fill_half(db, action_id, m, name)]
+            self._keep_starts(db, action_id, before)
+            if value is not None:
+                self._change_opening(db, action_id, account_id, _exact(value, name) - self._sum_of(db, account_id, day))
+            return Result(steps=steps, action_id=action_id)
 
     @contextmanager
     def _archived_accounts_stay(self, db):
@@ -1484,13 +1513,13 @@ class SqliteStorage(GroupsPart, RulesPart, Storage):
             moves, names = [s for s in steps if s["entity"] == "movement"], self._category_names(db)
             here = [(s, m) for s in moves if (m := self._movement(db, s["entity_id"]))]
             seen = [] if action["type"] == "keep" else [inverse(self._step(s, m, names)) for s, m in here]
-            rows = self._named_rows(db)
+            rows, made = self._named_rows(db), lambda s: action["type"] == "edit" and s["entity"] == "account" and s["op"] == "create"      # it goes when it is empty
             seen += [inverse(self._named_step(s, rows)) for s in steps if self._is_visible(action, s)]
             try:
                 # what was created goes first: something archived may need its bank lines back
                 with self._archived_accounts_stay(db):
-                    for s in steps if action["type"] in ("move", "group") else sorted(steps, key=lambda s: s["op"] != "create"):
-                        if action["type"] in ("import", "edit") and s["entity"] == "account":
+                    for s in steps if action["type"] in ("move", "group") else sorted(steps, key=lambda s: 2 if made(s) else s["op"] != "create"):
+                        if action["type"] in ("import", "edit") and s["entity"] == "account" and not made(s):
                             self._undo_columns(db, s, "accounts", "id")
                         elif action["type"] == "move" and s["entity"] == "category" and self._used_since(db, s, action["seq"]):
                             continue                    # you put something else in it since then

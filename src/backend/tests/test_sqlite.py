@@ -101,7 +101,8 @@ def test_a_new_installation_works_with_nothing_configured(tmp_path, monkeypatch)
     assert c.get("/api/data").json == {**{k: [] for k in ("incomes", "expenses", "transfers", "categories", "accounts", "groups")}, "last_synced": None,
                                      "archived": {"categories": [], "accounts": []}, "storage": {"kind": "database", "notice": None},
                                      "formats": [{"key": "imaginbank", "name": "ImaginBank", "trades": False}, {"key": "revolut", "name": "Revolut", "trades": False},
-                                                 {"key": "trade_republic", "name": "Trade Republic", "trades": True}],
+                                                 {"key": "trade_republic", "name": "Trade Republic", "trades": True},
+                                                 {"key": "myinvestor", "name": "MyInvestor", "trades": False}],
                                      "setup": {"steps": {}, "other": [], "closed": False, "example": False, "empty": True, "can_example": True, "names": [], "banks": []}}
     for url in ("predictions", "cleanup", "history", "status", "settings", "portfolio", "suggest-categories", "audit"):
         assert c.get(f"/api/{url}").status_code == 200, url

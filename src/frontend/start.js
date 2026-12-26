@@ -20,8 +20,10 @@ const GET_FILE = {
     'Choose <strong>CSV</strong>. The right file has the columns Concepto, Fecha, Importe and Saldo.'],
   trade_republic: ['In your profile or settings, look for the <strong>export of your transactions</strong>. It has your payments and also what you bought and sold.',
     'It has to be a <strong>CSV</strong> file. The account statement in PDF does not work.', 'This file does not say how much money you have. Look at your balance too, because the app will ask you.'],
-  other: ['In the app or the website of your bank, look for “export”, “download” or “movements”.', 'Choose <strong>CSV</strong>. Any CSV with a date, a text and an amount works, from any bank.',
-    'If it only gives you Excel, open the file in a spreadsheet and save it as CSV.', 'The first time, the app shows you some rows and asks what each column is. It remembers it for the next ones.'],
+  myinvestor: ['On the website of MyInvestor, open your <strong>cash account</strong> and its movements, choose the dates and download them.', 'It gives you an <strong>Excel</strong> file. Add it as it is.',
+    'It says what you paid for each fund, not what it is worth today.'],
+  other: ['In the app or the website of your bank, look for “export”, “download” or “movements”.', 'Choose <strong>CSV</strong> or <strong>Excel</strong>. Any file with a date, a text and an amount works, from any bank.',
+    'An old Excel file (.xls) has to be opened in a spreadsheet and saved as CSV.', 'The first time, the app shows you some rows and asks what each column is. It remembers it for the next ones.'],
 };
 const FILE_DATES = ['<strong>Which dates?</strong> The last three months are a good start. With a whole year you see much better how you are doing.',
   'Take the same dates in all your banks. That way, money that you moved from one to another is found in both.', 'If your bank only lets you download short periods, download several files. What is repeated is not counted twice.'];
@@ -218,6 +220,44 @@ const openingAnswers = (plan, typed) => Object.fromEntries((plan.openings || [])
 const without = () => appData.expenses.filter(e => !e.category || e.category === 'Uncategorized');
 const openMoves = () => (appData.transfers || []).filter(t => Boolean(t.from) !== Boolean(t.to));
 
+/** Money that you sent to yourself, to an account that the app has never seen. */
+const sentAway = () => openMoves().filter(t => t.from && t.id && !isExample());
+const placeCard = () => {
+  const away = sentAway();
+  return away.length ? `<button type="button" class="start-step place-card" data-place><span><strong>Where did ${formatCurrency(sum(away, t => t.amount))} go?</strong>
+    <small>${some(away.length, 'transfer')} to an account of yours that is not here. It is not spending, but your total does not have it yet.</small></span>${icon(ARROW)}</button>` : '';
+};
+
+/** The transfers by their text, and one account for the ones that are ticked. */
+function openPlaceForm() {
+  const groups = new Map();
+  for (const t of sentAway()) {
+    const key = (t.transaction || '').trim().toLowerCase();
+    if (!groups.has(key)) groups.set(key, { text: t.transaction || 'Transfer', list: [], on: true });
+    groups.get(key).list.push(t);
+  }
+  const all = [...groups.values()].sort((a, b) => sum(b.list, t => t.amount) - sum(a.list, t => t.amount));
+  if (!all.length) return;
+  const senders = new Set(sentAway().map(t => t.from)), choices = appData.accounts.filter(a => a.id && !(senders.size === 1 && senders.has(a.account)));
+  const isNewOne = () => !byId('place-account').value;
+  openForm({
+    title: 'Where did this money go?',
+    draw: () => `<p class="modal-desc">You sent it to yourself, and no statement says where it arrived. Say which account it is and it will count in your total. If you are going to add the statement of that bank, leave this for later.</p>
+      ${all.map((g, n) => `<label class="switch-row"><span><strong>${escapeHtml(g.text)}</strong><small>${some(g.list.length, 'transfer')}, ${formatCurrency(sum(g.list, t => t.amount))}</small></span><input type="checkbox" class="switch" data-place-group="${n}" checked></label>`).join('')}
+      <label class="field-label" for="place-account">Account</label>
+      <select id="place-account" class="form-control"><option value="">A new one</option>${choices.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.account)}</option>`).join('')}</select>
+      <div id="place-new"><label class="field-label" for="place-name">Its name</label><input type="text" id="place-name" class="form-control" maxlength="60" autocomplete="off" placeholder="MyInvestor, a broker, a pension plan…"></div>
+      <label class="field-label" for="place-value">What does its app say that you have there today? (optional)</label>
+      <input type="text" inputmode="decimal" id="place-value" class="form-control" maxlength="16" autocomplete="off" placeholder="0,00">
+      <p class="form-hint">With what you earned or lost included. If you leave it empty, the app counts what you sent. You can change it whenever you want: Accounts → the account → Update its value.</p>`,
+    save: () => ({ url: '/api/transactions/place', body: {
+      ids: all.filter((g, n) => document.querySelector(`[data-place-group="${n}"]`).checked).flatMap(g => g.list.map(t => t.id)),
+      ...(isNewOne() ? { name: byId('place-name').value } : { account: byId('place-account').value }), value: byId('place-value').value } }),
+    done: (r) => saved('Your money is in its place', r),
+  });
+  byId('place-account').addEventListener('change', () => { byId('place-new').hidden = !isNewOne(); });
+}
+
 /** What helps most now, the most useful first. `all`: also what the strip at the top of Month already says. */
 function nextThings(all = false) {
   const s = setupNow(), out = [];
@@ -257,12 +297,13 @@ function openSummary() {
   if (!months.length) return;
   const spent = sum(months, m => all[m].expenses), came = sum(months, m => all[m].income), whole = appData.transfers.filter(t => t.from && t.to), mine = whole.filter(t => !/^(Buy|Sell) /.test(t.transaction || ''));
   const have = appData.accounts.filter(a => a.balance || banks.some(b => b.bank === a.account));
-  const left = without().length, open = openMoves().length, name = (m) => monthLabel(m, { month: 'long' });
+  const left = without().length, open = openMoves().length - sentAway().length, name = (m) => monthLabel(m, { month: 'long' });
   const fact = (value, label, sub = '') => `<li><strong class="num">${value}</strong><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></li>`;
   openSheet(() => `<div class="sheet-head"><div><h2 id="sheet-title">Here is your money</h2><p>${months.length > 1 ? `${name(months[0])} to ${getMonthName(months[months.length - 1])}` : getMonthName(months[0])}</p></div></div>
     <div class="summary-have"><span>You have</span><strong class="num">${formatCurrency(sum(have, a => a.balance))}</strong></div>
     <ul class="own-moves summary-accounts">${have.map(a => `<li><span>${escapeHtml(a.account)}</span><strong class="num">${formatCurrency(a.balance)}</strong></li>`).join('')}</ul>
     ${noBalance.length ? `<p class="form-hint">The file of ${escapeHtml(listOf(noBalance))} does not say how much there is. Write it in Accounts, and this will be exact.</p>` : ''}
+    ${placeCard()}
     <ul class="start-facts-list">
       ${fact(formatCurrency(spent / months.length), months.length > 1 ? `spent a month, in ${months.length} months` : 'spent this month')}
       ${fact(formatCurrency(came / months.length), months.length > 1 ? 'came in each month' : 'came in')}
@@ -277,14 +318,16 @@ function openSummary() {
 function openBalanceForm(id) {
   const a = appData.accounts.find(x => x.id === id);
   if (!a) return;
+  const worth = a.type === 'investment';
   openForm({
-    title: `Balance of ${a.account}`,
-    draw: () => `<p class="modal-desc">Write what your bank says. The app works out what you had at the start, so that its balance is the same.</p>
+    title: worth ? `What is ${a.account} worth?` : `Balance of ${a.account}`,
+    draw: () => `<p class="modal-desc">${worth ? 'Write the total that its app shows today. The money that you put in goes on being counted on its own, so do this whenever you want it up to date.'
+      : 'Write what your bank says. The app works out what you had at the start, so that its balance is the same.'}</p>
       <label class="amount-field"><span class="visually-hidden">Balance in euros</span><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,00" maxlength="16" id="bal-amount" data-first><span aria-hidden="true">€</span></label>
       <label class="field-label" for="bal-date">On this day, at the end of it</label><input type="date" id="bal-date" class="form-control" max="${today()}" value="${today()}">
-      <p class="form-hint" id="bal-now">The app says ${formatCurrency(a.balance)} now. If your last statement is older than today, write the balance and the date of its last day.</p>`,
+      <p class="form-hint" id="bal-now">The app says ${formatCurrency(a.balance)} now.${worth ? '' : ' If your last statement is older than today, write the balance and the date of its last day.'}</p>`,
     save: () => ({ url: '/api/accounts/balance', body: { id, amount: byId('bal-amount').value, date: byId('bal-date').value } }),
-    done: (r) => saved('Balance saved', r),
+    done: (r) => saved(worth ? 'Value saved' : 'Balance saved', r),
   });
 }
 
@@ -301,6 +344,7 @@ document.addEventListener('click', (ev) => {
   else if (d.next) doNext(d.next);
   else if ('seeMonths' in d) afterSheet(() => goTo('current-month'));
   else if (d.balanceOf) openBalanceForm(d.balanceOf);
+  else if ('place' in d) { afterSheet(openPlaceForm); }
   else if (d.startGo) goTo(d.startGo);
   else if ('setupClose' in d) postJson('/api/setup', { closed: true }).then(reloadAll).then(() => showToast('Hidden. All of this is also in Settings.'), err => showToast(err.message));
 });

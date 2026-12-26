@@ -105,10 +105,12 @@ async function renderStatus() {
   if (old.length) items.push(['upload', `${old.map(b => b.bank).join(', ')} out of date`, `Latest movement: ${old.map(b => shortDate(b.last)).join(', ')}`]);
   if (s.to_review) items.push(['review', `${s.to_review} payment${s.to_review > 1 ? 's' : ''} to review`, `${formatCurrency(s.to_review_amount)} that may not be income`]);
   if (s.uncategorized) items.push(['review', `${s.uncategorized} without category`, 'Choose one for each']);
-  if (s.open_transfers) items.push(['upload', `${s.open_transfers} transfer${s.open_transfers > 1 ? 's' : ''} waiting`, 'Add the statement of your other bank']);
+  const away = sentAway(), others = s.open_transfers - away.length;
+  if (away.length) items.push(['', `Where did ${formatCurrency(sum(away, t => t.amount))} go?`, `${some(away.length, 'transfer')} to an account of yours that is not here`, '', true]);
+  if (others > 0 && !away.length) items.push(['upload', `${some(others, 'transfer')} waiting`, 'Add the statement of your other bank']);
   for (const a of s.no_balance || []) items.push(['', `How much is in ${a.account}?`, 'Its statement does not say it', a.id]);
-  byId('attention-strip').innerHTML = items.map(([view, title, sub, account]) =>
-    `<button type="button" class="attention-item" ${account ? `data-balance-of="${escapeHtml(account)}"` : `data-go="${view}"`}><strong>${escapeHtml(title)}</strong><span>${escapeHtml(sub)}</span></button>`).join('');
+  byId('attention-strip').innerHTML = items.map(([view, title, sub, account, away]) =>
+    `<button type="button" class="attention-item" ${away ? 'data-place' : account ? `data-balance-of="${escapeHtml(account)}"` : `data-go="${view}"`}><strong>${escapeHtml(title)}</strong><span>${escapeHtml(sub)}</span></button>`).join('');
 }
 
 byId('attention-strip').addEventListener('click', (ev) => {
